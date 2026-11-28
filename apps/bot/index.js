@@ -169,3 +169,14 @@ app.get('/api/status/:userId', async (req, res) => {
 app.listen(process.env.PORT || 3000, () => {
   logger.info(`bot listening on ${process.env.PORT || 3000}`);
 });
+
+// Sessions live in memory, so a deploy or restart would otherwise drop every
+// linked number until the user pairs again.
+prisma.session
+  .findMany({ where: { status: 'linked' }, select: { userId: true } })
+  .then((rows) => {
+    for (const userId of new Set(rows.map((row) => row.userId))) {
+      startBot(userId).catch((err) => logger.error(err, 'failed to restore session'));
+    }
+  })
+  .catch((err) => logger.error(err, 'failed to load sessions'));
