@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { escapeHtml } = require('../mail');
+const { escapeHtml, sendMail } = require('../mail');
 const { verificationEmail, resetEmail } = require('../mail-templates');
 
 test('escapes interpolated markup', () => {
@@ -19,4 +19,15 @@ test('reset mail carries the link', () => {
   const mail = resetEmail({ link: 'https://app.test/reset?token=xyz' });
   assert.ok(mail.html.includes('https://app.test/reset?token=xyz'));
   assert.ok(mail.text.includes('https://app.test/reset?token=xyz'));
+});
+
+test('sendMail resolves instead of rejecting on missing arguments', async () => {
+  const saved = process.env.GMAIL_USER;
+  delete process.env.GMAIL_USER;
+  try {
+    assert.equal((await sendMail()).ok, false);
+    assert.equal((await sendMail(null)).ok, false);
+  } finally {
+    if (saved !== undefined) process.env.GMAIL_USER = saved;
+  }
 });
