@@ -176,7 +176,7 @@ const order = (over = {}) => ({ id: 'o1', accountId: 'a1', phoneNumber: '2348012
 test('joins dial code and strips the trunk zero', () => {
   assert.equal(normalizePhone('234', '08012345678'), '2348012345678');
   assert.equal(normalizePhone('234', '8012345678'), '2348012345678');
-  assert.equal(normalizePhone('1', '4155552671'), '1415552671');
+  assert.equal(normalizePhone('1', '4155552671'), '14155552671');
   assert.equal(normalizePhone('234', '123'), null);
   assert.equal(normalizePhone('', '8012345678'), null);
   assert.equal(normalizePhone('234', '8012 345 678'), '2348012345678');
