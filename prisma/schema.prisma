@@ -25,3 +25,39 @@ model Session {
   pairingCode String?
   updatedAt   DateTime @updatedAt
 }
+
+model Account {
+  id            String      @id @default(uuid())
+  email         String      @unique   // stored lowercased
+  passwordHash  String                // scrypt$N$salt$hash
+  emailVerified Boolean     @default(false)
+  createdAt     DateTime    @default(now())
+  orders        Order[]
+  tokens        AuthToken[]
+}
+
+model AuthToken {
+  id        String   @id @default(uuid())
+  tokenHash String   @unique          // sha256 of the raw token
+  kind      String                    // session | verify | reset
+  accountId String
+  account   Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  @@index([accountId, kind])
+}
+
+model Order {
+  id          String    @id @default(uuid())
+  accountId   String
+  account     Account   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  phoneNumber String                  // bare digits, e.g. 2348012345678
+  reference   String                  // transfer reference typed by the buyer
+  amount      Int                     // naira, copied from config
+  status      String    @default("pending") // pending | approved | rejected
+  createdAt   DateTime  @default(now())
+  approvedAt  DateTime?
+  expiresAt   DateTime?               // approvedAt + PLAN_DAYS
+  @@index([phoneNumber, status])
+  @@index([accountId])
+}
