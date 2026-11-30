@@ -162,4 +162,4 @@ router.get('/me', requireAuth, wrap(async (req, res) => {
   res.json({ account, orders: shaped });
 }));
 
-module.exports = { router, requireAuth };
+module.exports = { router, requireAuth, wrap };

@@ -17,7 +17,7 @@ const authDir = path.join(dataDir, 'auth');
 // Map<userId, { sock, linked, sessionId, pairingCode, attempts, reconnectTimer, intentional }>
 const sessions = new Map();
 
-async function startBot(userId, { requestCode = false } = {}) {
+async function startBot(userId, { requestCode = false, sessionId } = {}) {
   const previous = sessions.get(userId);
   if (previous?.linked && previous.sock) return { state: 'linked' };
 
@@ -41,7 +41,7 @@ async function startBot(userId, { requestCode = false } = {}) {
   const entry = {
     sock,
     linked: false,
-    sessionId: previous?.sessionId,
+    sessionId: sessionId ?? previous?.sessionId,
     pairingCode: undefined,
     attempts: previous?.attempts ?? 0,
     reconnectTimer: undefined,
