@@ -15,6 +15,8 @@ export default function OrderDetail() {
   const [order, setOrder] = useState<OrderView | null>(null);
   const [pairingCode, setPairingCode] = useState('');
   const [reconnecting, setReconnecting] = useState(false);
+  const [alreadyLinked, setAlreadyLinked] = useState(false);
+  const [codeFailed, setCodeFailed] = useState(false);
   const [message, setMessage] = useState('');
   const requestedCode = useRef(false);
 
@@ -27,9 +29,10 @@ export default function OrderDetail() {
       try {
         const result = await api<CodeResult>(`/api/orders/${id}/code`, { method: 'POST' });
         if (result.pairingCode) setPairingCode(result.pairingCode);
-        if (result.reconnecting || result.alreadyLinked) setReconnecting(true);
+        if (result.alreadyLinked) setAlreadyLinked(true);
+        else if (result.reconnecting) setReconnecting(true);
       } catch {
-        setMessage('Could not generate a pairing code. Refresh the page to try again.');
+        setCodeFailed(true);
       }
     }
     return next;
@@ -50,7 +53,7 @@ export default function OrderDetail() {
         if (cancelled) return;
         const waiting =
           next.status === 'pending' ||
-          (next.status === 'approved' && !next.linked && next.daysLeft > 0);
+          (next.status === 'approved' && !next.linked && next.daysLeft > 0 && !alreadyLinked && !codeFailed);
         if (waiting) timer = setTimeout(tick, 5000);
       } catch {
         if (!cancelled) setMessage('Could not load this number. Log in again if this keeps happening.');
@@ -95,7 +98,12 @@ export default function OrderDetail() {
           {order.status === 'approved' && !order.linked && (
             <>
               <p style={muted}>{order.daysLeft} day{order.daysLeft === 1 ? '' : 's'} left on this plan.</p>
-              {pairingCode ? (
+              {alreadyLinked ? (
+                <p style={ok}>
+                  This number is already connected under a newer plan.{' '}
+                  <Link href="/orders" style={link}>See my numbers</Link>.
+                </p>
+              ) : pairingCode ? (
                 <>
                   <p style={{ marginBottom: '0.25rem' }}>Your pairing code:</p>
                   <p style={{ fontSize: '2rem', fontWeight: 700, letterSpacing: '0.15em', margin: '0.25rem 0' }}>
@@ -109,6 +117,13 @@ export default function OrderDetail() {
                     <li>Enter the code above.</li>
                   </ol>
                   <p style={muted}>This page updates by itself once the phone connects.</p>
+                </>
+              ) : codeFailed ? (
+                <>
+                  <p style={error}>Could not generate a pairing code.</p>
+                  <button style={button} type="button" onClick={() => window.location.reload()}>
+                    Try again
+                  </button>
                 </>
               ) : reconnecting ? (
                 <p style={muted}>Reconnecting your number… this page updates by itself.</p>

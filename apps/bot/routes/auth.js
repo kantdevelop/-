@@ -30,6 +30,10 @@ const normalizeEmail = (value) => String(value ?? '').trim().toLowerCase();
 const isEmail = (value) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value);
 const isPassword = (value) => typeof value === 'string' && value.length >= 8;
 
+// Unknown emails still pay for a scrypt comparison, so response timing does not
+// reveal whether an account exists.
+const DUMMY_HASH = hashPassword('viewonce-not-a-real-password');
+
 async function sendVerification(account) {
   const token = await createToken('verify', account.id, DAY_MS);
   const mail = verificationEmail({ link: `${config.webUrl}/verify?token=${encodeURIComponent(token)}` });
@@ -46,7 +50,15 @@ router.post('/signup', signupLimiter, wrap(async (req, res) => {
   }
 
   const existing = await prisma.account.findUnique({ where: { email } });
-  if (existing) return res.status(201).json({ ok: true });
+  if (existing) {
+    // A previous signup may have failed to send its verification mail; retry it
+    // instead of pretending success without a link.
+    if (!existing.emailVerified) {
+      const sent = await sendVerification(existing);
+      if (!sent) return res.status(502).json({ error: 'mail_failed' });
+    }
+    return res.status(201).json({ ok: true });
+  }
 
   const account = await prisma.account.create({
     data: { email, passwordHash: hashPassword(password) }
@@ -70,10 +82,9 @@ router.post('/login', loginLimiter, wrap(async (req, res) => {
   const email = normalizeEmail(req.body?.email);
   const password = req.body?.password;
 
-  const account = isEmail(email) && typeof password === 'string'
-    ? await prisma.account.findUnique({ where: { email } })
-    : null;
-  if (!account || !verifyPassword(password, account.passwordHash)) {
+  const account = isEmail(email) ? await prisma.account.findUnique({ where: { email } }) : null;
+  const valid = typeof password === 'string' && verifyPassword(password, account?.passwordHash ?? DUMMY_HASH);
+  if (!account || !valid) {
     return res.status(401).json({ error: 'invalid_credentials' });
   }
   if (!account.emailVerified) return res.status(403).json({ error: 'verify' });
@@ -87,13 +98,18 @@ router.post('/forgot', forgotLimiter, wrap(async (req, res) => {
   res.json({ ok: true });
 
   if (!isEmail(email)) return;
-  const account = await prisma.account.findUnique({ where: { email } });
-  if (!account) return;
+  // The response is already sent; a late failure must not try to answer again.
+  try {
+    const account = await prisma.account.findUnique({ where: { email } });
+    if (!account) return;
 
-  const token = await createToken('reset', account.id, HOUR_MS);
-  const mail = resetEmail({ link: `${config.webUrl}/reset?token=${encodeURIComponent(token)}` });
-  const sent = await sendMail({ to: account.email, ...mail });
-  if (!sent.ok) console.warn(`[auth] reset mail failed for ${account.email}: ${sent.error}`);
+    const token = await createToken('reset', account.id, HOUR_MS);
+    const mail = resetEmail({ link: `${config.webUrl}/reset?token=${encodeURIComponent(token)}` });
+    const sent = await sendMail({ to: account.email, ...mail });
+    if (!sent.ok) console.warn(`[auth] reset mail failed for ${account.email}: ${sent.error}`);
+  } catch (err) {
+    console.warn('[auth] forgot failed', err);
+  }
 }));
 
 router.post('/reset', wrap(async (req, res) => {
@@ -116,9 +132,13 @@ router.post('/resend', resendLimiter, wrap(async (req, res) => {
   res.json({ ok: true });
 
   if (!isEmail(email)) return;
-  const account = await prisma.account.findUnique({ where: { email } });
-  if (!account || account.emailVerified) return;
-  await sendVerification(account);
+  try {
+    const account = await prisma.account.findUnique({ where: { email } });
+    if (!account || account.emailVerified) return;
+    await sendVerification(account);
+  } catch (err) {
+    console.warn('[auth] resend failed', err);
+  }
 }));
 
 async function requireAuth(req, res, next) {

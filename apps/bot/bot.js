@@ -74,6 +74,9 @@ async function startBot(userId, { requestCode = false, sessionId } = {}) {
     }
 
     if (connection !== 'close' || entry.intentional) return;
+    // A closed socket is not linked; otherwise startBot's early return would
+    // skip the reconnect forever while isLinked() kept reporting true.
+    entry.linked = false;
     entry.attempts += 1;
     if (!state.creds.registered && entry.attempts > 3) {
       logger.info({ userId }, 'unregistered bot gave up after 3 reconnects');
@@ -151,17 +154,32 @@ async function restoreSessions() {
   const now = new Date();
   const active = await prisma.order.findMany({
     where: { status: 'approved', expiresAt: { gt: now } },
-    select: { phoneNumber: true }
+    select: { phoneNumber: true, accountId: true }
   });
 
-  for (const phoneNumber of new Set(active.map((order) => order.phoneNumber))) {
+  const owners = new Map();
+  for (const order of active) {
+    const current = owners.get(order.phoneNumber);
+    if (!current) owners.set(order.phoneNumber, { accountId: order.accountId, mixed: false });
+    else if (current.accountId !== order.accountId) current.mixed = true;
+  }
+
+  for (const [phoneNumber, { accountId, mixed }] of owners) {
+    if (mixed) continue;
     const user = await prisma.user.findUnique({
       where: { phoneNumber: `${phoneNumber}@s.whatsapp.net` },
-      select: { id: true }
+      select: { id: true, ownerAccountId: true }
     });
     if (!user) continue;
     // Without credentials the socket can never link, it would just reconnect forever.
     if (!fs.existsSync(path.join(authDir, user.id, 'creds.json'))) continue;
+
+    if (!user.ownerAccountId) {
+      await prisma.user.update({ where: { id: user.id }, data: { ownerAccountId: accountId } });
+    } else if (user.ownerAccountId !== accountId) {
+      // Credentials belong to another account; /code re-pairs the new owner.
+      continue;
+    }
     startBot(user.id).catch((err) => logger.error(err, 'failed to restore session'));
   }
 }

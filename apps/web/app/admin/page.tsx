@@ -74,7 +74,9 @@ export default function Admin() {
       const failure = res.ok
         ? ''
         : res.status === 409
-          ? 'This order is no longer pending. The list has been refreshed.'
+          ? ((await res.json().catch(() => ({}))).error === 'number_active'
+              ? 'That number is now held by another order.'
+              : 'This order is no longer pending. The list has been refreshed.')
           : 'Could not update the order.';
       const loaded = await load(tab);
       if (loaded && failure) setMessage(failure);

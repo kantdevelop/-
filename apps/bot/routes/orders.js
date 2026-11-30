@@ -1,12 +1,15 @@
 const path = require('node:path');
+const fs = require('node:fs');
 const express = require('express');
 const { prisma } = require('@viewonce/db');
 const { normalizePhone, isActive, findBlocker, orderView } = require('../orders');
-const { startBot, isNumberLinked } = require('../bot');
+const { startBot, stopBot, isNumberLinked } = require('../bot');
 const { requireAuth, wrap } = require('./auth');
+const { createLimiter } = require('../ratelimit');
 const config = require('../config');
 
 const router = express.Router();
+const orderLimiter = createLimiter({ windowMs: 60_000, max: 10 });
 
 const dataDir = process.env.DATA_DIR || path.join(__dirname, '..', '..', 'data');
 const authDir = path.join(dataDir, 'auth');
@@ -39,11 +42,19 @@ async function views(orders, now) {
     orderView(order, byNumber.get(order.phoneNumber), now, linked.get(order.phoneNumber)));
 }
 
-async function ensureUser(phoneNumber) {
+async function ensureUser(phoneNumber, accountId) {
   const jid = `${phoneNumber}@s.whatsapp.net`;
   let user = await prisma.user.findUnique({ where: { phoneNumber: jid } });
-  if (!user) user = await prisma.user.create({ data: { phoneNumber: jid } });
-  return user;
+  if (!user) return prisma.user.create({ data: { phoneNumber: jid, ownerAccountId: accountId } });
+
+  if (user.ownerAccountId === accountId) return user;
+
+  // The number changed hands. Never let the previous buyer's linked-device
+  // credentials keep serving the feed to them.
+  stopBot(user.id);
+  fs.rmSync(path.join(authDir, user.id), { recursive: true, force: true });
+  await prisma.session.deleteMany({ where: { userId: user.id } });
+  return prisma.user.update({ where: { id: user.id }, data: { ownerAccountId: accountId } });
 }
 
 function readReference(body) {
@@ -64,7 +75,7 @@ router.get('/config', (req, res) => {
   });
 });
 
-router.post('/orders', requireAuth, wrap(async (req, res) => {
+router.post('/orders', orderLimiter, requireAuth, wrap(async (req, res) => {
   const phoneNumber = normalizePhone(req.body?.dialCode, req.body?.nationalNumber);
   const reference = readReference(req.body);
   if (!phoneNumber) return res.status(400).json({ error: 'invalid_number' });
@@ -79,7 +90,13 @@ router.post('/orders', requireAuth, wrap(async (req, res) => {
   const pending = siblings.find((order) =>
     order.accountId === req.accountId && order.status === 'pending');
   if (pending) {
-    const [view] = await views([pending], now);
+    const updated = pending.reference === reference && pending.amount === config.price
+      ? pending
+      : await prisma.order.update({
+          where: { id: pending.id },
+          data: { reference, amount: config.price }
+        });
+    const [view] = await views([updated], now);
     return res.status(201).json(view);
   }
 
@@ -90,7 +107,7 @@ router.post('/orders', requireAuth, wrap(async (req, res) => {
   res.status(201).json(view);
 }));
 
-router.post('/orders/:id/renew', requireAuth, wrap(async (req, res) => {
+router.post('/orders/:id/renew', orderLimiter, requireAuth, wrap(async (req, res) => {
   const reference = readReference(req.body);
   if (!reference) return res.status(400).json({ error: 'invalid_reference' });
 
@@ -108,7 +125,13 @@ router.post('/orders/:id/renew', requireAuth, wrap(async (req, res) => {
   const pending = siblings.find((order) =>
     order.accountId === req.accountId && order.status === 'pending');
   if (pending) {
-    const [view] = await views([pending], now);
+    const updated = pending.reference === reference && pending.amount === config.price
+      ? pending
+      : await prisma.order.update({
+          where: { id: pending.id },
+          data: { reference, amount: config.price }
+        });
+    const [view] = await views([updated], now);
     return res.status(201).json(view);
   }
 
@@ -153,7 +176,7 @@ router.post('/orders/:id/code', requireAuth, wrap(async (req, res) => {
   const now = new Date();
   if (!isActive(order, now)) return res.status(403).json({ error: 'expired' });
 
-  const user = await ensureUser(order.phoneNumber);
+  const user = await ensureUser(order.phoneNumber, req.accountId);
   let session = await prisma.session.findFirst({
     where: { userId: user.id },
     orderBy: { updatedAt: 'desc' }

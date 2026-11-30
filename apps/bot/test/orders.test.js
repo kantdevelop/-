@@ -5,7 +5,8 @@ const { normalizePhone, isActive, governingOrder, findBlocker, nextExpiry, order
 const day = 24 * 60 * 60 * 1000;
 const now = new Date('2026-11-28T12:00:00Z');
 const order = (over = {}) => ({ id: 'o1', accountId: 'a1', phoneNumber: '2348012345678',
-  status: 'approved', expiresAt: new Date(now.getTime() + 10 * day), ...over });
+  status: 'approved', expiresAt: new Date(now.getTime() + 10 * day),
+  createdAt: new Date(now.getTime() - day), ...over });
 
 test('joins dial code and strips the trunk zero', () => {
   assert.equal(normalizePhone('234', '08012345678'), '2348012345678');
@@ -33,6 +34,13 @@ test('a pending or active order from another account blocks', () => {
   assert.equal(findBlocker([order()], 'a2', now).id, 'o1');
   assert.equal(findBlocker([order()], 'a1', now), null);
   assert.equal(findBlocker([order({ expiresAt: new Date(now.getTime() - 1) })], 'a2', now), null);
+});
+
+test('a pending reservation older than the TTL stops blocking', () => {
+  const stale = order({ status: 'pending', createdAt: new Date(now.getTime() - 8 * day) });
+  assert.equal(findBlocker([stale], 'a2', now), null);
+  const fresh = order({ status: 'pending', createdAt: new Date(now.getTime() - 6 * day) });
+  assert.equal(findBlocker([fresh], 'a2', now).id, 'o1');
 });
 
 test('renewal stacks on the current expiry', () => {

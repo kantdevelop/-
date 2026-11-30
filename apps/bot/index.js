@@ -1,7 +1,7 @@
 const express = require('express');
 const cors = require('cors');
 const pino = require('pino');
-const { isLinked, restoreSessions, sweepExpired } = require('./bot');
+const { restoreSessions, sweepExpired } = require('./bot');
 const { router: authRouter } = require('./routes/auth');
 const { router: ordersRouter } = require('./routes/orders');
 const { router: adminRouter } = require('./routes/admin');
@@ -14,10 +14,6 @@ app.set('trust proxy', 1);
 app.use('/api/auth', authRouter);
 app.use('/api', ordersRouter);
 app.use('/api/admin', adminRouter);
-
-app.get('/api/status/:userId', (req, res) => {
-  res.json({ linked: isLinked(req.params.userId) });
-});
 
 app.listen(process.env.PORT || 3000, () => {
   logger.info(`bot listening on ${process.env.PORT || 3000}`);

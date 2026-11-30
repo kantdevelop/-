@@ -1,4 +1,7 @@
 const DAY_MS = 24 * 60 * 60 * 1000;
+// A pending order reserves its number for this long, then stops blocking.
+// shortcut: stale pending orders stay in the admin list; 7 days to outlast a slow bank.
+const PENDING_TTL_MS = 7 * DAY_MS;
 
 function normalizePhone(dialCode, nationalNumber) {
   const dial = String(dialCode ?? '').replace(/\D/g, '');
@@ -20,7 +23,8 @@ function governingOrder(orders, now) {
 
 function findBlocker(orders, accountId, now) {
   return orders.find((order) => order.accountId !== accountId &&
-    (order.status === 'pending' || isActive(order, now))) ?? null;
+    ((order.status === 'pending' && now - new Date(order.createdAt).getTime() < PENDING_TTL_MS) ||
+      isActive(order, now))) ?? null;
 }
 
 function nextExpiry(orders, now, planDays) {

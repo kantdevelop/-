@@ -2,7 +2,6 @@ const crypto = require('node:crypto');
 const express = require('express');
 const { prisma } = require('@viewonce/db');
 const { findBlocker, nextExpiry } = require('../orders');
-const { createLimiter } = require('../ratelimit');
 const { wrap } = require('./auth');
 const config = require('../config');
 
@@ -13,14 +12,24 @@ const STATUSES = ['pending', 'approved', 'rejected'];
 
 const digest = (value) => crypto.createHash('sha256').update(String(value)).digest();
 
-const adminLimiter = createLimiter({ windowMs: 60_000, max: 10 });
+// Throttle wrong passwords only: successful admin work must never lock the operator out.
+const WINDOW_MS = 60_000;
+const MAX_FAILURES = 10;
+const failures = new Map();
 
 function requireAdmin(req, res, next) {
+  const now = Date.now();
+  const recent = (failures.get(req.ip) || []).filter((time) => now - time < WINDOW_MS);
+  if (recent.length >= MAX_FAILURES) return res.status(429).json({ error: 'rate_limited' });
+
   const given = digest(req.get('x-admin-password') || '');
   const expected = digest(config.adminPassword);
   if (!config.adminPassword || !crypto.timingSafeEqual(given, expected)) {
+    recent.push(now);
+    failures.set(req.ip, recent);
     return res.status(401).json({ error: 'unauthorized' });
   }
+  failures.delete(req.ip);
   next();
 }
 
@@ -42,7 +51,7 @@ function present(order, now) {
   };
 }
 
-router.use(adminLimiter, requireAdmin);
+router.use(requireAdmin);
 
 router.get('/orders', wrap(async (req, res) => {
   const status = req.query.status;
