@@ -71,8 +71,13 @@ export default function Admin() {
         setAuthed(false);
         return;
       }
-      if (!res.ok) setMessage(res.status === 409 ? 'This order is no longer pending. It has been refreshed.' : 'Could not update the order.');
-      await load(tab);
+      const failure = res.ok
+        ? ''
+        : res.status === 409
+          ? 'This order is no longer pending. The list has been refreshed.'
+          : 'Could not update the order.';
+      const loaded = await load(tab);
+      if (loaded && failure) setMessage(failure);
     } finally {
       setBusyId('');
     }
