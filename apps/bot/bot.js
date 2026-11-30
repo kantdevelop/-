@@ -137,6 +137,14 @@ function isLinked(userId) {
   return sessions.get(userId)?.linked === true;
 }
 
+async function isNumberLinked(phoneNumber) {
+  const user = await prisma.user.findUnique({
+    where: { phoneNumber: `${phoneNumber}@s.whatsapp.net` },
+    select: { id: true }
+  });
+  return user ? isLinked(user.id) : false;
+}
+
 async function restoreSessions() {
   const rows = await prisma.session.findMany({ where: { status: 'linked' }, select: { userId: true } });
   for (const userId of new Set(rows.map((row) => row.userId))) {
@@ -178,4 +186,4 @@ async function handleViewOnce(sock, userId, msg) {
   logger.info({ userId, sender }, 'intercepted view once');
 }
 
-module.exports = { startBot, stopBot, isLinked, restoreSessions };
+module.exports = { startBot, stopBot, isLinked, isNumberLinked, restoreSessions };

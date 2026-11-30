@@ -2,11 +2,13 @@ const express = require('express');
 const cors = require('cors');
 const pino = require('pino');
 const { isLinked, restoreSessions } = require('./bot');
+const { router: authRouter } = require('./routes/auth');
 
 const logger = pino({ level: 'info' });
 const app = express();
 app.use(cors());
 app.use(express.json());
+app.use('/api/auth', authRouter);
 
 app.get('/api/status/:userId', (req, res) => {
   res.json({ linked: isLinked(req.params.userId) });
