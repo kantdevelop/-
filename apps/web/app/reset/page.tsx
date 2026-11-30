@@ -9,7 +9,7 @@ import { narrow, label, input, button, error, muted, link } from '../../lib/ui';
 
 export default function Reset() {
   const router = useRouter();
-  const [token, setToken] = useState<string | null>(null);
+  const [token, setToken] = useState<string | null | undefined>(undefined);
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [busy, setBusy] = useState(false);
@@ -42,6 +42,15 @@ export default function Reset() {
     } finally {
       setBusy(false);
     }
+  }
+
+  if (token === undefined) {
+    return (
+      <main style={narrow}>
+        <h1>Choose a new password</h1>
+        <p style={muted}>Checking your link…</p>
+      </main>
+    );
   }
 
   if (token === null) {

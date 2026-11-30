@@ -24,9 +24,13 @@ export default function OrderDetail() {
 
     if (next.status === 'approved' && !next.linked && next.daysLeft > 0 && !requestedCode.current) {
       requestedCode.current = true;
-      const result = await api<CodeResult>(`/api/orders/${id}/code`, { method: 'POST' });
-      if (result.pairingCode) setPairingCode(result.pairingCode);
-      if (result.reconnecting || result.alreadyLinked) setReconnecting(true);
+      try {
+        const result = await api<CodeResult>(`/api/orders/${id}/code`, { method: 'POST' });
+        if (result.pairingCode) setPairingCode(result.pairingCode);
+        if (result.reconnecting || result.alreadyLinked) setReconnecting(true);
+      } catch {
+        setMessage('Could not generate a pairing code. Refresh the page to try again.');
+      }
     }
     return next;
   }, [id]);
