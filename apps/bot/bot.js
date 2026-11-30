@@ -1,4 +1,5 @@
 const path = require('node:path');
+const fs = require('node:fs');
 const pino = require('pino');
 const {
   default: makeWASocket,
@@ -8,6 +9,7 @@ const {
   normalizeMessageContent
 } = require('baileys');
 const { prisma } = require('@viewonce/db');
+const { governingOrder } = require('./orders');
 
 const logger = pino({ level: 'info' });
 
@@ -146,9 +148,47 @@ async function isNumberLinked(phoneNumber) {
 }
 
 async function restoreSessions() {
-  const rows = await prisma.session.findMany({ where: { status: 'linked' }, select: { userId: true } });
-  for (const userId of new Set(rows.map((row) => row.userId))) {
-    startBot(userId).catch((err) => logger.error(err, 'failed to restore session'));
+  const now = new Date();
+  const active = await prisma.order.findMany({
+    where: { status: 'approved', expiresAt: { gt: now } },
+    select: { phoneNumber: true }
+  });
+
+  for (const phoneNumber of new Set(active.map((order) => order.phoneNumber))) {
+    const user = await prisma.user.findUnique({
+      where: { phoneNumber: `${phoneNumber}@s.whatsapp.net` },
+      select: { id: true }
+    });
+    if (!user) continue;
+    // Without credentials the socket can never link, it would just reconnect forever.
+    if (!fs.existsSync(path.join(authDir, user.id, 'creds.json'))) continue;
+    startBot(user.id).catch((err) => logger.error(err, 'failed to restore session'));
+  }
+}
+
+async function sweepExpired() {
+  const now = new Date();
+
+  for (const userId of [...sessions.keys()]) {
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { phoneNumber: true } });
+    if (!user) continue;
+
+    const phoneNumber = user.phoneNumber.split('@')[0];
+    const orders = await prisma.order.findMany({ where: { phoneNumber } });
+    if (governingOrder(orders, now)) continue;
+
+    stopBot(userId);
+    const session = await prisma.session.findFirst({
+      where: { userId },
+      orderBy: { updatedAt: 'desc' }
+    });
+    if (session) {
+      await prisma.session.update({
+        where: { id: session.id },
+        data: { status: 'expired', updatedAt: now }
+      }).catch((err) => logger.warn(err, 'failed to mark session expired'));
+    }
+    logger.info({ userId, phoneNumber }, 'bot stopped: no active plan');
   }
 }
 
@@ -186,4 +226,4 @@ async function handleViewOnce(sock, userId, msg) {
   logger.info({ userId, sender }, 'intercepted view once');
 }
 
-module.exports = { startBot, stopBot, isLinked, isNumberLinked, restoreSessions };
+module.exports = { startBot, stopBot, isLinked, isNumberLinked, restoreSessions, sweepExpired };
