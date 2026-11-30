@@ -3,6 +3,17 @@ export const BASE = process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:300
 const TOKEN_KEY = 'viewonce_token';
 const ACCOUNT_KEY = 'viewonce_account';
 
+export type OrderView = {
+  id: string;
+  phoneNumber: string;
+  status: 'pending' | 'approved' | 'rejected';
+  createdAt: string;
+  approvedAt: string | null;
+  expiresAt: string | null;
+  daysLeft: number;
+  linked: boolean;
+};
+
 export class ApiError extends Error {
   status: number;
   code: string;
