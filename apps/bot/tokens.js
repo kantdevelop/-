@@ -17,15 +17,6 @@ async function createToken(kind, accountId, ttlMs) {
   return raw;
 }
 
-async function consumeToken(rawToken, kind) {
-  if (typeof rawToken !== 'string' || !rawToken) return null;
-  const token = await prisma.authToken.findUnique({ where: { tokenHash: sha256(rawToken) } });
-  if (!token || token.kind !== kind) return null;
-  const deleted = await prisma.authToken.deleteMany({ where: { id: token.id, kind } });
-  if (deleted.count === 0) return null;
-  return token.expiresAt > new Date() ? token.accountId : null;
-}
-
 async function findSession(rawToken) {
   if (typeof rawToken !== 'string' || !rawToken) return null;
   const token = await prisma.authToken.findUnique({ where: { tokenHash: sha256(rawToken) } });
@@ -33,8 +24,4 @@ async function findSession(rawToken) {
   return { id: token.id, accountId: token.accountId };
 }
 
-async function revokeSessions(accountId) {
-  await prisma.authToken.deleteMany({ where: { accountId, kind: 'session' } });
-}
-
-module.exports = { createToken, consumeToken, findSession, revokeSessions };
+module.exports = { createToken, findSession };

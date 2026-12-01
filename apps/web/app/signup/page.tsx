@@ -3,14 +3,15 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import Link from 'next/link';
-import { api, ApiError } from '../../lib/api';
+import { useRouter } from 'next/navigation';
+import { api, ApiError, setToken, setAccount } from '../../lib/api';
 import { narrow, label, input, button, error, muted, link } from '../../lib/ui';
 
 export default function Signup() {
+  const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(false);
   const [message, setMessage] = useState('');
 
   async function submit(event: FormEvent) {
@@ -18,29 +19,24 @@ export default function Signup() {
     setBusy(true);
     setMessage('');
     try {
-      await api('/api/auth/signup', { method: 'POST', auth: false, body: { email, password } });
-      setDone(true);
+      const data = await api<{ token: string; account: { id: string; email: string } }>(
+        '/api/auth/signup',
+        { method: 'POST', auth: false, body: { email, password } }
+      );
+      setToken(data.token);
+      setAccount(data.account);
+      router.push('/orders');
     } catch (err) {
       if (err instanceof ApiError && err.code === 'invalid_input') {
         setMessage('Enter a valid email and a password of at least 8 characters.');
-      } else if (err instanceof ApiError && err.code === 'mail_failed') {
-        setMessage('We could not send the verification email. Try again in a moment.');
+      } else if (err instanceof ApiError && err.code === 'email_taken') {
+        setMessage('That email already has an account. Log in instead.');
       } else {
         setMessage('Something went wrong. Try again.');
       }
     } finally {
       setBusy(false);
     }
-  }
-
-  if (done) {
-    return (
-      <main style={narrow}>
-        <h1>Check your email</h1>
-        <p>We sent a verification link to <strong>{email}</strong>. Open it to finish setting up your account.</p>
-        <p style={muted}>Nothing after a few minutes? Check spam, then <Link href="/login" style={link}>log in</Link> and resend it.</p>
-      </main>
-    );
   }
 
   return (
