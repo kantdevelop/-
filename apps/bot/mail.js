@@ -10,6 +10,11 @@ function getTransport() {
         user: process.env.GMAIL_USER,
         pass: process.env.GMAIL_APP_PASSWORD,
       },
+      // Blocked networks drop SMTP packets silently; fail the request in seconds
+      // instead of letting nodemailer's 2-minute default hang signup.
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 20_000,
     });
   }
   return transport;
