@@ -1,6 +1,7 @@
 const path = require('node:path');
 const fs = require('node:fs');
 const express = require('express');
+const QRCode = require('qrcode');
 const { prisma } = require('@viewonce/db');
 const { normalizePhone, isActive, findBlocker, orderView } = require('../orders');
 const { startBot, stopBot, isNumberLinked } = require('../bot');
@@ -11,8 +12,7 @@ const config = require('../config');
 const router = express.Router();
 const orderLimiter = createLimiter({ windowMs: 60_000, max: 10 });
 
-const dataDir = process.env.DATA_DIR || path.join(__dirname, '..', '..', 'data');
-const authDir = path.join(dataDir, 'auth');
+const { authDir } = config;
 
 const product = () => ({
   id: 'viewonce',
@@ -47,6 +47,10 @@ async function ensureUser(phoneNumber, accountId) {
   let user = await prisma.user.findUnique({ where: { phoneNumber: jid } });
   if (!user) return prisma.user.create({ data: { phoneNumber: jid, ownerAccountId: accountId } });
 
+  // Credentials created before ownership tracking belong to whoever pairs next.
+  if (!user.ownerAccountId) {
+    return prisma.user.update({ where: { id: user.id }, data: { ownerAccountId: accountId } });
+  }
   if (user.ownerAccountId === accountId) return user;
 
   // The number changed hands. Never let the previous buyer's linked-device
@@ -166,7 +170,7 @@ router.get('/orders/:id', requireAuth, wrap(async (req, res) => {
   res.json(view);
 }));
 
-router.post('/orders/:id/code', requireAuth, wrap(async (req, res) => {
+router.post('/orders/:id/qr', requireAuth, wrap(async (req, res) => {
   const order = await prisma.order.findFirst({
     where: { id: req.params.id, accountId: req.accountId }
   });
@@ -193,10 +197,11 @@ router.post('/orders/:id/code', requireAuth, wrap(async (req, res) => {
     });
   }
 
-  const result = await startBot(user.id, { requestCode: true, sessionId: session.id });
+  const result = await startBot(user.id, { requestQr: true, sessionId: session.id });
   if (result.state === 'linked') return res.json({ alreadyLinked: true });
   if (result.state === 'reconnecting') return res.json({ reconnecting: true });
-  res.json({ pairingCode: result.pairingCode });
+  if (!result.qr) return res.json({ connecting: true });
+  res.json({ qr: await QRCode.toDataURL(result.qr, { margin: 1, width: 320 }) });
 }));
 
 module.exports = { router };

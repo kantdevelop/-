@@ -10,18 +10,23 @@ const {
 } = require('baileys');
 const { prisma } = require('@viewonce/db');
 const { governingOrder } = require('./orders');
+const { authDir } = require('./config');
 
 const logger = pino({ level: 'info' });
 
-const dataDir = process.env.DATA_DIR || path.join(__dirname, '..', 'data');
-const authDir = path.join(dataDir, 'auth');
-
-// Map<userId, { sock, linked, sessionId, pairingCode, attempts, reconnectTimer, intentional }>
+// Map<userId, { sock, linked, sessionId, qr, pairing, attempts, reconnectTimer, intentional }>
 const sessions = new Map();
 
-async function startBot(userId, { requestCode = false, sessionId } = {}) {
+async function startBot(userId, { requestQr = false, sessionId } = {}) {
   const previous = sessions.get(userId);
   if (previous?.linked && previous.sock) return { state: 'linked' };
+
+  // Page polls for the QR; reuse the socket that is already pairing instead of
+  // restarting it (which would invalidate the code the user is scanning).
+  if (requestQr && previous) {
+    if (!previous.pairing) return { state: 'reconnecting' };
+    return previous.qr ? { state: 'qr', qr: previous.qr } : { state: 'connecting' };
+  }
 
   if (previous) {
     previous.intentional = true;
@@ -36,15 +41,18 @@ async function startBot(userId, { requestCode = false, sessionId } = {}) {
 
   const sock = makeWASocket({
     auth: state,
-    browser: Browsers.ubuntu('Chrome'),
-    logger: pino({ level: 'silent' })
+    // WhatsApp withholds view-once media from web-class companions; only
+    // phone-class devices receive it (WhiskeySockets/Baileys#2930).
+    browser: Browsers.android('13'),
+    logger: pino({ level: process.env.BAILEYS_LOG_LEVEL || 'silent' })
   });
 
   const entry = {
     sock,
     linked: false,
     sessionId: sessionId ?? previous?.sessionId,
-    pairingCode: undefined,
+    qr: undefined,
+    pairing: !state.creds.registered,
     attempts: previous?.attempts ?? 0,
     reconnectTimer: undefined,
     intentional: false
@@ -53,15 +61,31 @@ async function startBot(userId, { requestCode = false, sessionId } = {}) {
 
   sock.ev.on('creds.update', () => saveCreds().catch((err) => logger.warn(err, 'saveCreds failed')));
 
-  sock.ev.on('messages.upsert', ({ messages }) => {
+  sock.ev.on('messages.upsert', ({ messages, type }) => {
     for (const msg of messages) {
+      logger.debug(
+        {
+          userId,
+          type,
+          id: msg.key?.id,
+          jid: msg.key?.remoteJid,
+          fromMe: msg.key?.fromMe,
+          viewOnce: msg.key?.isViewOnce,
+          stub: msg.messageStubType,
+          hasMessage: !!msg.message
+        },
+        'message received'
+      );
       handleViewOnce(sock, userId, msg).catch((err) => logger.error(err, 'handleViewOnce failed'));
     }
   });
 
-  sock.ev.on('connection.update', ({ connection, lastDisconnect }) => {
+  sock.ev.on('connection.update', ({ connection, lastDisconnect, qr }) => {
+    if (qr) entry.qr = qr;
     if (connection === 'open') {
       entry.linked = true;
+      entry.qr = undefined;
+      entry.pairing = false;
       entry.attempts = 0;
       if (entry.sessionId) {
         prisma.session.update({
@@ -77,6 +101,7 @@ async function startBot(userId, { requestCode = false, sessionId } = {}) {
     // A closed socket is not linked; otherwise startBot's early return would
     // skip the reconnect forever while isLinked() kept reporting true.
     entry.linked = false;
+    entry.qr = undefined;
     entry.attempts += 1;
     if (!state.creds.registered && entry.attempts > 3) {
       logger.info({ userId }, 'unregistered bot gave up after 3 reconnects');
@@ -91,41 +116,10 @@ async function startBot(userId, { requestCode = false, sessionId } = {}) {
     }, 10000);
   });
 
-  if (state.creds.registered) return { state: 'reconnecting' };
-  if (!requestCode) return { state: 'reconnecting' };
-
-  // The code the user types into WhatsApp has to come from Baileys, and the
-  // socket only accepts requestPairingCode once the handshake has produced a QR.
-  const phone = user.phoneNumber.split('@')[0];
-  const code = await new Promise((resolve, reject) => {
-    const cleanup = () => {
-      clearTimeout(timer);
-      sock.ev.off('connection.update', onUpdate);
-    };
-    const timer = setTimeout(() => {
-      cleanup();
-      reject(new Error('timed out waiting for QR'));
-    }, 20000);
-    const onUpdate = ({ qr, connection }) => {
-      if (connection === 'close') {
-        cleanup();
-        reject(new Error('socket closed before QR'));
-        return;
-      }
-      if (!qr) return;
-      cleanup();
-      sock.requestPairingCode(phone).then(resolve, reject);
-    };
-    sock.ev.on('connection.update', onUpdate);
-  });
-
-  entry.pairingCode = code;
-  if (entry.sessionId) {
-    await prisma.session
-      .update({ where: { id: entry.sessionId }, data: { pairingCode: code } })
-      .catch((err) => logger.warn(err, 'failed to store pairing code'));
-  }
-  return { state: 'code', pairingCode: code };
+  // Pairing itself is driven by the QR the socket emits on connection.update;
+  // the page polls until it sees one.
+  if (!state.creds.registered && requestQr) return { state: 'connecting' };
+  return { state: 'reconnecting' };
 }
 
 function stopBot(userId) {

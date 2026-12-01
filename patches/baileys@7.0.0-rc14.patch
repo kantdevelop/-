@@ -1,0 +1,15 @@
+diff --git a/lib/Utils/companion-reg-client-utils.js b/lib/Utils/companion-reg-client-utils.js
+index f5edebd725cec9a7b62aa5b768826e53bacc810a..6497a61173a78229a7f7d6383b755d7eb9298f3c 100644
+--- a/lib/Utils/companion-reg-client-utils.js
++++ b/lib/Utils/companion-reg-client-utils.js
+@@ -23,6 +23,10 @@ export const getCompanionWebClientType = ([os, browserName]) => {
+     if (browserName === 'Desktop') {
+         return os === 'Windows' ? CompanionWebClientType.UWP : CompanionWebClientType.ELECTRON;
+     }
++    // WhatsApp rejects the native Android companion id ('e') from clients
++    // without Android attestation; un-attested Android pairing must present
++    // as Chrome-Android ('1'), which the server accepts.
++    if (browserName?.toLowerCase().includes('android')) return CompanionWebClientType.CHROME;
+     return BROWSER_TO_COMPANION_WEB_CLIENT[browserName] || CompanionWebClientType.OTHER_WEB_CLIENT;
+ };
+ export const getCompanionPlatformId = (browser) => {

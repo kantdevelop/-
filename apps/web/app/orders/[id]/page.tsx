@@ -1,34 +1,32 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { api, getToken, type OrderView } from '../../../lib/api';
 import { page, card, button, error, ok, muted, link } from '../../../lib/ui';
 
-type CodeResult = { pairingCode?: string; reconnecting?: boolean; alreadyLinked?: boolean };
+type QrResult = { qr?: string; connecting?: boolean; reconnecting?: boolean; alreadyLinked?: boolean };
 
 export default function OrderDetail() {
   const router = useRouter();
   const params = useParams<{ id: string }>();
   const id = params.id;
   const [order, setOrder] = useState<OrderView | null>(null);
-  const [pairingCode, setPairingCode] = useState('');
+  const [qr, setQr] = useState('');
   const [reconnecting, setReconnecting] = useState(false);
   const [alreadyLinked, setAlreadyLinked] = useState(false);
   const [codeFailed, setCodeFailed] = useState(false);
   const [message, setMessage] = useState('');
-  const requestedCode = useRef(false);
 
   const load = useCallback(async () => {
     const next = await api<OrderView>(`/api/orders/${id}`);
     setOrder(next);
 
-    if (next.status === 'approved' && !next.linked && next.daysLeft > 0 && !requestedCode.current) {
-      requestedCode.current = true;
+    if (next.status === 'approved' && !next.linked && next.daysLeft > 0 && !alreadyLinked && !codeFailed) {
       try {
-        const result = await api<CodeResult>(`/api/orders/${id}/code`, { method: 'POST' });
-        if (result.pairingCode) setPairingCode(result.pairingCode);
+        const result = await api<QrResult>(`/api/orders/${id}/qr`, { method: 'POST' });
+        if (result.qr) setQr(result.qr);
         if (result.alreadyLinked) setAlreadyLinked(true);
         else if (result.reconnecting) setReconnecting(true);
       } catch {
@@ -36,7 +34,7 @@ export default function OrderDetail() {
       }
     }
     return next;
-  }, [id]);
+  }, [id, alreadyLinked, codeFailed]);
 
   useEffect(() => {
     if (!getToken()) {
@@ -103,24 +101,27 @@ export default function OrderDetail() {
                   This number is already connected under a newer plan.{' '}
                   <Link href="/orders" style={link}>See my numbers</Link>.
                 </p>
-              ) : pairingCode ? (
+              ) : qr ? (
                 <>
-                  <p style={{ marginBottom: '0.25rem' }}>Your pairing code:</p>
-                  <p style={{ fontSize: '2rem', fontWeight: 700, letterSpacing: '0.15em', margin: '0.25rem 0' }}>
-                    {pairingCode}
-                  </p>
-                  <p style={muted}>On the phone with that WhatsApp number:</p>
+                  <p style={{ marginBottom: '0.25rem' }}>Scan this with the phone that has that WhatsApp number:</p>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={qr}
+                    alt="WhatsApp pairing QR code"
+                    width={320}
+                    height={320}
+                    style={{ display: 'block', margin: '0.5rem 0' }}
+                  />
                   <ol style={{ paddingLeft: '1.2rem' }}>
                     <li>Open WhatsApp → Settings → Linked devices.</li>
                     <li>Tap “Link a device”.</li>
-                    <li>Tap “Link with phone number instead”.</li>
-                    <li>Enter the code above.</li>
+                    <li>Point the phone at this code.</li>
                   </ol>
-                  <p style={muted}>This page updates by itself once the phone connects.</p>
+                  <p style={muted}>The code refreshes by itself. This page updates once the phone connects.</p>
                 </>
               ) : codeFailed ? (
                 <>
-                  <p style={error}>Could not generate a pairing code.</p>
+                  <p style={error}>Could not generate a pairing QR.</p>
                   <button style={button} type="button" onClick={() => window.location.reload()}>
                     Try again
                   </button>
@@ -128,7 +129,7 @@ export default function OrderDetail() {
               ) : reconnecting ? (
                 <p style={muted}>Reconnecting your number… this page updates by itself.</p>
               ) : (
-                <p style={muted}>Preparing your pairing code…</p>
+                <p style={muted}>Preparing your pairing QR…</p>
               )}
             </>
           )}

@@ -1,6 +1,12 @@
+const path = require('node:path');
+const { dataDir } = require('@viewonce/db');
 const env = process.env;
 
+// Single source of truth for the volume: the DB and the paired sessions must
+// live on the same persistent disk (both derive from DATA_DIR).
 module.exports = {
+  dataDir,
+  authDir: path.join(dataDir, 'auth'),
   price: Number(env.PRICE || 5000),
   currency: env.PRICE_CURRENCY || 'NGN',
   planDays: Number(env.PLAN_DAYS || 30),
