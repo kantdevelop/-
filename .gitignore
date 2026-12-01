@@ -1,5 +1,10 @@
 node_modules/
 .next/
-out/
-.env*.local
-.vercel
+.superpowers/
+docs/
+data/
+*.db
+*.db-journal
+.env
+.env.local
+pnpm-lock.yaml

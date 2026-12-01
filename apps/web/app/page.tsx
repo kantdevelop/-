@@ -1,80 +1,55 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { api, getToken } from '../lib/api';
+import { page, card, button, secondaryButton, muted, link } from '../lib/ui';
 
-const BACKEND = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:3000';
+type Config = {
+  product: { name: string; price: number; currency: string; days: number };
+};
 
-export default function Page() {
-  const [phone, setPhone] = useState('');
-  const [userId, setUserId] = useState('');
-  const [pairingCode, setPairingCode] = useState('');
-  const [linked, setLinked] = useState(false);
-  const [error, setError] = useState('');
-
-  async function handleGenerate() {
-    setError('');
-    try {
-      const res = await fetch(`${BACKEND}/api/link`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phoneNumber: phone.replace(/\D/g, '') }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'request failed');
-      setUserId(data.userId);
-      setPairingCode(data.pairingCode);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'request failed');
-    }
-  }
+export default function Home() {
+  const [config, setConfig] = useState<Config | null>(null);
+  const [signedIn, setSignedIn] = useState(false);
 
   useEffect(() => {
-    if (!userId) return;
-    const timer = setInterval(async () => {
-      try {
-        const res = await fetch(`${BACKEND}/api/status/${userId}`);
-        const data = await res.json();
-        if (data.linked) {
-          setLinked(true);
-        }
-      } catch {
-        // keep polling while the backend is unreachable
-      }
-    }, 3000);
-    return () => clearInterval(timer);
-  }, [userId]);
+    setSignedIn(!!getToken());
+    api<Config>('/api/config', { auth: false }).then(setConfig).catch(() => {});
+  }, []);
+
+  const product = config?.product;
+  const price = product ? `₦${product.price.toLocaleString()}` : '₦5,000';
+  const days = product?.days ?? 30;
 
   return (
-    <main style={{ fontFamily: 'system-ui, sans-serif', maxWidth: '48rem', margin: '2rem auto', padding: '0 1rem' }}>
-      <h1>View Once Bot</h1>
-      <p>Link your WhatsApp number to start.</p>
+    <main style={page}>
+      <h1 style={{ marginBottom: '0.25rem' }}>View Once Opener</h1>
+      <p style={{ ...muted, fontSize: '1.05rem' }}>
+        Open the photos and videos WhatsApp only lets people see once — and keep them.
+      </p>
 
-      <label>
-        Phone number (no +):
-        <input
-          value={phone}
-          onChange={(e) => setPhone(e.target.value)}
-          placeholder="4155552671"
-          style={{ marginLeft: '0.5rem', padding: '0.4rem 0.6rem' }}
-        />
-      </label>
-      <button
-        onClick={handleGenerate}
-        style={{ marginLeft: '0.5rem', padding: '0.5rem 0.8rem' }}
-      >
-        Generate Pairing Code
-      </button>
-      {error && <p style={{ color: 'crimson' }}>{error}</p>}
-      {pairingCode && (
-        <p>
-          Pairing code: <strong>{pairingCode}</strong>
-        </p>
-      )}
-      {linked && (
-        <p style={{ color: 'green' }}>
-          Bot is now active. Send a View Once message to this number.
-        </p>
-      )}
+      <section style={{ ...card, marginTop: '1.5rem' }}>
+        <h2 style={{ marginTop: 0 }}>{price} for {days} days</h2>
+        <ul style={{ paddingLeft: '1.2rem', marginBottom: 0 }}>
+          <li>Works on one WhatsApp number per plan.</li>
+          <li>Link with a pairing code — no QR camera needed.</li>
+          <li>Renew early and the extra days stack.</li>
+        </ul>
+      </section>
+
+      <div style={{ marginTop: '1.5rem' }}>
+        <Link href="/market" style={{ textDecoration: 'none' }}>
+          <span style={button}>Buy a plan</span>
+        </Link>
+        <Link href={signedIn ? '/orders' : '/login'} style={{ textDecoration: 'none', marginLeft: '0.5rem' }}>
+          <span style={secondaryButton}>{signedIn ? 'My numbers' : 'Log in'}</span>
+        </Link>
+      </div>
+
+      <p style={{ ...muted, marginTop: '1.5rem' }}>
+        Already paid? Log in to <Link href="/orders" style={link}>track your number</Link>.
+      </p>
     </main>
   );
 }
