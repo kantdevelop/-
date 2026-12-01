@@ -5,7 +5,6 @@ import type { FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api, ApiError, setToken, setAccount } from '../../lib/api';
-import { narrow, label, input, button, error, muted, link } from '../../lib/ui';
 
 export default function Login() {
   const router = useRouter();
@@ -40,19 +39,55 @@ export default function Login() {
   }
 
   return (
-    <main style={narrow}>
-      <h1>Log in</h1>
-      <form onSubmit={submit}>
-        <label style={label} htmlFor="email">Email</label>
-        <input id="email" style={input} type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+    <main className="auth-shell">
+      <section className="auth-card">
+        <Link href="/" className="brand">
+          <span className="brand__mark" aria-hidden="true">VO</span>
+          <span className="brand__name">View Once</span>
+        </Link>
 
-        <label style={label} htmlFor="password">Password</label>
-        <input id="password" style={input} type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+        <h1 className="auth-title">Welcome back</h1>
+        <p className="auth-sub">Log in to see your numbers and pairing codes.</p>
 
-        <button style={button} type="submit" disabled={busy}>{busy ? 'Logging in…' : 'Log in'}</button>
-        {message && <p style={error}>{message}</p>}
-      </form>
-      <p style={muted}>New here? <Link href="/signup" style={link}>Create an account</Link>.</p>
+        <form onSubmit={submit}>
+          <div className="field">
+            <label htmlFor="email">Email</label>
+            <input
+              id="email"
+              className="input"
+              type="email"
+              autoComplete="email"
+              placeholder="you@example.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
+          </div>
+
+          <div className="field">
+            <label htmlFor="password">Password</label>
+            <input
+              id="password"
+              className="input"
+              type="password"
+              autoComplete="current-password"
+              placeholder="Your password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
+          </div>
+
+          <button className="btn" type="submit" disabled={busy}>
+            {busy ? 'Logging in…' : 'Log in'}
+          </button>
+          {message && <p className="form-error" role="alert">{message}</p>}
+        </form>
+
+        <p className="auth-foot">
+          New here? <Link href="/signup" className="link">Create an account</Link>
+        </p>
+      </section>
     </main>
   );
 }

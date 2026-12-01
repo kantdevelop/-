@@ -5,7 +5,6 @@ import type { FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api, ApiError, setToken, setAccount } from '../../lib/api';
-import { narrow, label, input, button, error, muted, link } from '../../lib/ui';
 
 export default function Signup() {
   const router = useRouter();
@@ -40,20 +39,58 @@ export default function Signup() {
   }
 
   return (
-    <main style={narrow}>
-      <h1>Create an account</h1>
-      <form onSubmit={submit}>
-        <label style={label} htmlFor="email">Email</label>
-        <input id="email" style={input} type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+    <main className="auth-shell">
+      <section className="auth-card">
+        <Link href="/" className="brand">
+          <span className="brand__mark" aria-hidden="true">VO</span>
+          <span className="brand__name">View Once</span>
+        </Link>
 
-        <label style={label} htmlFor="password">Password</label>
-        <input id="password" style={input} type="password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} required />
-        <p style={muted}>At least 8 characters.</p>
+        <h1 className="auth-title">Create your account</h1>
+        <p className="auth-sub">One account, as many numbers as you want to unlock.</p>
 
-        <button style={button} type="submit" disabled={busy}>{busy ? 'Creating…' : 'Create account'}</button>
-        {message && <p style={error}>{message}</p>}
-      </form>
-      <p style={muted}>Already have an account? <Link href="/login" style={link}>Log in</Link>.</p>
+        <form onSubmit={submit}>
+          <div className="field">
+            <label htmlFor="email">Email</label>
+            <input
+              id="email"
+              className="input"
+              type="email"
+              autoComplete="email"
+              placeholder="you@example.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
+          </div>
+
+          <div className="field">
+            <label htmlFor="password">Password</label>
+            <input
+              id="password"
+              className="input"
+              type="password"
+              autoComplete="new-password"
+              placeholder="At least 8 characters"
+              aria-describedby="password-hint"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              minLength={8}
+              required
+            />
+            <p className="hint" id="password-hint">Use 8 characters or more.</p>
+          </div>
+
+          <button className="btn" type="submit" disabled={busy}>
+            {busy ? 'Creating account…' : 'Create account'}
+          </button>
+          {message && <p className="form-error" role="alert">{message}</p>}
+        </form>
+
+        <p className="auth-foot">
+          Already have an account? <Link href="/login" className="link">Log in</Link>
+        </p>
+      </section>
     </main>
   );
 }
