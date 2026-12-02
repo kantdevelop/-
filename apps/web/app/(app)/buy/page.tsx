@@ -4,9 +4,9 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { api, ApiError, getToken, type OrderView } from '../../lib/api';
-import { countries } from '../../lib/countries';
-import { narrow, card, label, input, button, error, muted, link } from '../../lib/ui';
+import { api, ApiError, getToken, type OrderView } from '../../../lib/api';
+import { countries } from '../../../lib/countries';
+import { narrow, card, label, input, button, error, muted, link } from '../../../lib/ui';
 
 type Config = {
   bankName: string;

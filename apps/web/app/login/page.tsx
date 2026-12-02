@@ -4,7 +4,12 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { api, ApiError, setToken, setAccount } from '../../lib/api';
+import { AuthShell } from '@/components/auth-shell';
+import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { api, ApiError, setToken, setAccount } from '@/lib/api';
 
 export default function Login() {
   const router = useRouter();
@@ -24,7 +29,7 @@ export default function Login() {
       );
       setToken(data.token);
       setAccount(data.account);
-      router.push('/orders');
+      router.push('/overview');
     } catch (err) {
       if (err instanceof ApiError && err.code === 'invalid_credentials') {
         setMessage('Wrong email or password.');
@@ -39,55 +44,51 @@ export default function Login() {
   }
 
   return (
-    <main className="auth-shell">
-      <section className="auth-card">
-        <Link href="/" className="brand">
-          <span className="brand__mark" aria-hidden="true">VO</span>
-          <span className="brand__name">View Once</span>
-        </Link>
+    <AuthShell
+      title="Welcome back"
+      subtitle="Log in to see your numbers and pairing QR codes."
+      footer={
+        <>
+          New here?{' '}
+          <Link href="/signup" className="font-medium text-primary">
+            Create an account
+          </Link>
+        </>
+      }
+    >
+      <form onSubmit={submit} className="flex flex-col gap-4">
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="email">Email</Label>
+          <Input
+            id="email"
+            type="email"
+            autoComplete="email"
+            placeholder="you@example.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
+        </div>
 
-        <h1 className="auth-title">Welcome back</h1>
-        <p className="auth-sub">Log in to see your numbers and pairing codes.</p>
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="password">Password</Label>
+          <Input
+            id="password"
+            type="password"
+            autoComplete="current-password"
+            placeholder="Your password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+          />
+        </div>
 
-        <form onSubmit={submit}>
-          <div className="field">
-            <label htmlFor="email">Email</label>
-            <input
-              id="email"
-              className="input"
-              type="email"
-              autoComplete="email"
-              placeholder="you@example.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
-          </div>
+        <Button type="submit" size="lg" className="mt-1 w-full" disabled={busy}>
+          {busy ? 'Logging in…' : 'Log in'}
+        </Button>
 
-          <div className="field">
-            <label htmlFor="password">Password</label>
-            <input
-              id="password"
-              className="input"
-              type="password"
-              autoComplete="current-password"
-              placeholder="Your password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
-          </div>
-
-          <button className="btn" type="submit" disabled={busy}>
-            {busy ? 'Logging in…' : 'Log in'}
-          </button>
-          {message && <p className="form-error" role="alert">{message}</p>}
-        </form>
-
-        <p className="auth-foot">
-          New here? <Link href="/signup" className="link">Create an account</Link>
-        </p>
-      </section>
-    </main>
+        {message && <Alert variant="destructive">{message}</Alert>}
+      </form>
+    </AuthShell>
   );
 }

@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { api, getToken, type OrderView } from '../../../lib/api';
-import { page, card, button, error, ok, muted, link } from '../../../lib/ui';
+import { api, getToken, type OrderView } from '../../../../lib/api';
+import { page, card, button, error, ok, muted, link } from '../../../../lib/ui';
 
 type QrResult = { qr?: string; connecting?: boolean; reconnecting?: boolean; alreadyLinked?: boolean };
 

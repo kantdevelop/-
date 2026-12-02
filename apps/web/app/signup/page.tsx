@@ -4,7 +4,12 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { api, ApiError, setToken, setAccount } from '../../lib/api';
+import { AuthShell } from '@/components/auth-shell';
+import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { api, ApiError, setToken, setAccount } from '@/lib/api';
 
 export default function Signup() {
   const router = useRouter();
@@ -24,7 +29,7 @@ export default function Signup() {
       );
       setToken(data.token);
       setAccount(data.account);
-      router.push('/orders');
+      router.push('/overview');
     } catch (err) {
       if (err instanceof ApiError && err.code === 'invalid_input') {
         setMessage('Enter a valid email and a password of at least 8 characters.');
@@ -39,58 +44,56 @@ export default function Signup() {
   }
 
   return (
-    <main className="auth-shell">
-      <section className="auth-card">
-        <Link href="/" className="brand">
-          <span className="brand__mark" aria-hidden="true">VO</span>
-          <span className="brand__name">View Once</span>
-        </Link>
+    <AuthShell
+      title="Create your account"
+      subtitle="One account, as many numbers as you want to unlock."
+      footer={
+        <>
+          Already have an account?{' '}
+          <Link href="/login" className="font-medium text-primary">
+            Log in
+          </Link>
+        </>
+      }
+    >
+      <form onSubmit={submit} className="flex flex-col gap-4">
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="email">Email</Label>
+          <Input
+            id="email"
+            type="email"
+            autoComplete="email"
+            placeholder="you@example.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
+        </div>
 
-        <h1 className="auth-title">Create your account</h1>
-        <p className="auth-sub">One account, as many numbers as you want to unlock.</p>
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="password">Password</Label>
+          <Input
+            id="password"
+            type="password"
+            autoComplete="new-password"
+            placeholder="At least 8 characters"
+            aria-describedby="password-hint"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            minLength={8}
+            required
+          />
+          <p id="password-hint" className="m-0 text-xs text-muted-foreground">
+            Use 8 characters or more.
+          </p>
+        </div>
 
-        <form onSubmit={submit}>
-          <div className="field">
-            <label htmlFor="email">Email</label>
-            <input
-              id="email"
-              className="input"
-              type="email"
-              autoComplete="email"
-              placeholder="you@example.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
-          </div>
+        <Button type="submit" size="lg" className="mt-1 w-full" disabled={busy}>
+          {busy ? 'Creating account…' : 'Create account'}
+        </Button>
 
-          <div className="field">
-            <label htmlFor="password">Password</label>
-            <input
-              id="password"
-              className="input"
-              type="password"
-              autoComplete="new-password"
-              placeholder="At least 8 characters"
-              aria-describedby="password-hint"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              minLength={8}
-              required
-            />
-            <p className="hint" id="password-hint">Use 8 characters or more.</p>
-          </div>
-
-          <button className="btn" type="submit" disabled={busy}>
-            {busy ? 'Creating account…' : 'Create account'}
-          </button>
-          {message && <p className="form-error" role="alert">{message}</p>}
-        </form>
-
-        <p className="auth-foot">
-          Already have an account? <Link href="/login" className="link">Log in</Link>
-        </p>
-      </section>
-    </main>
+        {message && <Alert variant="destructive">{message}</Alert>}
+      </form>
+    </AuthShell>
   );
 }
