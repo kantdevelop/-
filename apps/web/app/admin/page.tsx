@@ -2,9 +2,13 @@
 
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import Link from 'next/link';
-import { BASE } from '../../lib/api';
-import { page, card, label, input, button, error, muted, link } from '../../lib/ui';
+import { Check, X } from 'lucide-react';
+import { PageHeader } from '@/components/page-header';
+import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { BASE } from '@/lib/api';
 
 type AdminOrder = {
   id: string;
@@ -88,16 +92,17 @@ export default function Admin() {
   const money = (value: number) => `₦${value.toLocaleString()}`;
 
   return (
-    <main style={page}>
-      <h1>Admin</h1>
-      <p style={muted}>Approvals only. The password stays in this tab; it is never stored.</p>
+    <>
+      <PageHeader
+        title="Admin"
+        description="Approvals only. The password stays in this tab; it is never stored."
+      />
 
-      <form onSubmit={submit} style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'flex-end' }}>
-        <div style={{ flex: '1 1 16rem' }}>
-          <label style={label} htmlFor="admin-password">Admin password</label>
-          <input
+      <form onSubmit={submit} className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5 sm:flex-row sm:items-end">
+        <div className="flex flex-1 flex-col gap-2">
+          <Label htmlFor="admin-password">Admin password</Label>
+          <Input
             id="admin-password"
-            style={input}
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
@@ -105,74 +110,83 @@ export default function Admin() {
             required
           />
         </div>
-        <button style={{ ...button, marginTop: 0 }} type="submit">Load</button>
+        <Button type="submit" className="sm:w-auto">
+          Load
+        </Button>
       </form>
 
-      {message && <p style={error}>{message}</p>}
+      {message && (
+        <Alert variant="destructive" className="mt-4">
+          {message}
+        </Alert>
+      )}
 
-      <div style={{ display: 'flex', gap: '0.5rem', marginTop: '1.25rem', flexWrap: 'wrap' }}>
+      <div className="mt-6 flex flex-wrap gap-2" role="group" aria-label="Order status">
         {tabs.map((name) => (
-          <button
+          <Button
             key={name}
             type="button"
+            size="sm"
+            variant={tab === name ? 'default' : 'secondary'}
+            aria-pressed={tab === name}
             onClick={() => selectTab(name)}
-            style={{
-              ...button,
-              marginTop: 0,
-              background: tab === name ? '#6d28d9' : '#f2ebff',
-              color: tab === name ? '#fff' : '#3b0f6f'
-            }}
           >
             {name[0].toUpperCase() + name.slice(1)}
-          </button>
+          </Button>
         ))}
       </div>
 
-      {orders === null && authed && <p style={muted}>Loading…</p>}
-      {orders?.length === 0 && <p style={muted}>Nothing in this tab.</p>}
+      {orders === null && authed && <p className="mt-4 text-sm text-muted-foreground">Loading…</p>}
+      {orders?.length === 0 && <p className="mt-4 text-sm text-muted-foreground">Nothing in this tab.</p>}
 
-      {orders?.map((order) => (
-        <section key={order.id} style={{ ...card, marginTop: '1rem' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
-            <strong>+{order.phoneNumber}</strong>
-            <span style={muted}>{money(order.amount)}</span>
-          </div>
-          <p style={{ margin: '0.4rem 0' }}>{order.accountEmail}</p>
-          <p style={{ margin: '0.4rem 0' }}>
-            Ref: <strong>{order.reference}</strong>
-          </p>
-          <p style={{ ...muted, margin: '0.4rem 0' }}>
-            Created {new Date(order.createdAt).toLocaleString()}
-            {order.approvedAt ? ` · approved ${new Date(order.approvedAt).toLocaleString()}` : ''}
-            {order.status === 'approved' ? ` · ${order.daysLeft} day${order.daysLeft === 1 ? '' : 's'} left` : ''}
-          </p>
-
-          {order.status === 'pending' && (
-            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                style={{ ...button, marginTop: '0.5rem' }}
-                disabled={busyId === order.id}
-                onClick={() => act(order, 'approve')}
-              >
-                Approve
-              </button>
-              <button
-                type="button"
-                style={{ ...button, marginTop: '0.5rem', background: '#f2ebff', color: '#3b0f6f' }}
-                disabled={busyId === order.id}
-                onClick={() => act(order, 'reject')}
-              >
-                Reject
-              </button>
+      <div className="mt-4 grid gap-4 md:grid-cols-2">
+        {orders?.map((order) => (
+          <section key={order.id} className="rounded-2xl border border-border bg-card p-5">
+            <div className="flex items-start justify-between gap-3">
+              <p className="m-0 font-heading text-lg font-semibold tabular-nums">+{order.phoneNumber}</p>
+              <p className="m-0 text-sm font-medium">{money(order.amount)}</p>
             </div>
-          )}
-        </section>
-      ))}
 
-      <p style={{ ...muted, marginTop: '1.5rem' }}>
-        <Link href="/" style={link}>Home</Link>
-      </p>
-    </main>
+            <p className="mt-1 mb-0 break-all text-sm text-muted-foreground">{order.accountEmail}</p>
+
+            <p className="mt-3 mb-0 text-sm">
+              Ref: <strong className="break-all">{order.reference}</strong>
+            </p>
+
+            <p className="mt-2 mb-0 text-xs text-muted-foreground">
+              Created {new Date(order.createdAt).toLocaleString()}
+              {order.approvedAt ? ` · approved ${new Date(order.approvedAt).toLocaleString()}` : ''}
+              {order.status === 'approved'
+                ? ` · ${order.daysLeft} day${order.daysLeft === 1 ? '' : 's'} left`
+                : ''}
+            </p>
+
+            {order.status === 'pending' && (
+              <div className="mt-4 flex gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={busyId === order.id}
+                  onClick={() => act(order, 'approve')}
+                >
+                  <Check className="size-4" aria-hidden="true" />
+                  Approve
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  disabled={busyId === order.id}
+                  onClick={() => act(order, 'reject')}
+                >
+                  <X className="size-4" aria-hidden="true" />
+                  Reject
+                </Button>
+              </div>
+            )}
+          </section>
+        ))}
+      </div>
+    </>
   );
 }
