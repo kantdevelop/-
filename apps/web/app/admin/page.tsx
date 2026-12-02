@@ -119,8 +119,8 @@ export default function Admin() {
             style={{
               ...button,
               marginTop: 0,
-              background: tab === name ? '#128c7e' : '#f3f4f6',
-              color: tab === name ? '#fff' : '#111827'
+              background: tab === name ? '#6d28d9' : '#f2ebff',
+              color: tab === name ? '#fff' : '#3b0f6f'
             }}
           >
             {name[0].toUpperCase() + name.slice(1)}
@@ -159,7 +159,7 @@ export default function Admin() {
               </button>
               <button
                 type="button"
-                style={{ ...button, marginTop: '0.5rem', background: '#f3f4f6', color: '#111827' }}
+                style={{ ...button, marginTop: '0.5rem', background: '#f2ebff', color: '#3b0f6f' }}
                 disabled={busyId === order.id}
                 onClick={() => act(order, 'reject')}
               >
