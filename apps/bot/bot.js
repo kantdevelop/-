@@ -16,8 +16,19 @@ const logger = pino({ level: 'info' });
 
 // Map<userId, { sock, linked, sessionId, qr, pairing, attempts, reconnectTimer, intentional }>
 const sessions = new Map();
+// Map<userId, Promise> so concurrent QR polls share one socket. Two sockets on
+// the same auth folder would overwrite each other's credentials and QR.
+const starting = new Map();
 
-async function startBot(userId, { requestQr = false, sessionId } = {}) {
+function startBot(userId, options) {
+  const inFlight = starting.get(userId);
+  if (inFlight) return inFlight;
+  const run = startBotInner(userId, options).finally(() => starting.delete(userId));
+  starting.set(userId, run);
+  return run;
+}
+
+async function startBotInner(userId, { requestQr = false, sessionId } = {}) {
   const previous = sessions.get(userId);
   if (previous?.linked && previous.sock) return { state: 'linked' };
 

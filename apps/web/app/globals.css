@@ -18,6 +18,9 @@
   --danger-200: #fecdca;
   --danger-600: #b42318;
 
+  --font-sans: 'Roboto', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Roboto Slab', Georgia, serif;
+
   --surface: var(--white);
   --bg: var(--violet-50);
   --border: var(--violet-200);
