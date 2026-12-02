@@ -9,3 +9,6 @@ data/
 .env.local
 pnpm-lock.yaml
 .vercel
+
+# next
+apps/web/tsconfig.tsbuildinfo

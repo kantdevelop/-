@@ -125,7 +125,7 @@ export default function Home() {
             </dl>
           </div>
 
-          <div className="order-first lg:order-last">
+          <div className="w-full">
             <PhoneMockup />
           </div>
         </section>
