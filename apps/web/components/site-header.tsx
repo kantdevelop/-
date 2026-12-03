@@ -18,7 +18,7 @@ export function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur">
       <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-        <Logo />
+        <Logo compact />
 
         <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
           {links.map((link) => (
@@ -42,7 +42,7 @@ export function SiteHeader() {
         </nav>
 
         <div className="flex items-center gap-2 md:hidden">
-          <Button size="sm" render={<Link href="/signup" />}>
+          <Button render={<Link href="/signup" />}>
             Get started
           </Button>
           <Button

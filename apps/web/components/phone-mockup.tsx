@@ -49,7 +49,7 @@ export function PhoneMockup() {
         </div>
       </div>
 
-      <div className="absolute -right-6 bottom-16 flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 shadow-lg">
+      <div className="absolute -right-2 bottom-16 flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 shadow-lg sm:-right-6">
         <span className="grid size-7 place-items-center rounded-lg bg-emerald-50 text-emerald-700">
           <Check className="size-4" />
         </span>
