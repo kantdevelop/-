@@ -2,6 +2,7 @@ const crypto = require('node:crypto');
 const express = require('express');
 const { prisma } = require('@viewonce/db');
 const { findBlocker, nextExpiry } = require('../orders');
+const { resetSessions } = require('../bot');
 const { wrap } = require('./auth');
 const config = require('../config');
 
@@ -52,6 +53,12 @@ function present(order, now) {
 }
 
 router.use(requireAdmin);
+
+router.post('/sessions/reset', wrap(async (req, res) => {
+  const result = await resetSessions();
+  const removed = await prisma.session.deleteMany({});
+  res.json({ ok: true, ...result, sessionRows: removed.count });
+}));
 
 router.get('/orders', wrap(async (req, res) => {
   const status = req.query.status;

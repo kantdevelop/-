@@ -179,6 +179,31 @@ async function isNumberLinked(phoneNumber) {
   return user ? isLinked(user.id) : false;
 }
 
+// Unlink every companion device, then drop the local credentials. Logging out
+// first removes the device from the user's WhatsApp; deleting files alone would
+// leave a ghost linked device behind.
+async function resetSessions() {
+  const ids = [...sessions.keys()];
+  for (const userId of ids) {
+    const entry = sessions.get(userId);
+    if (entry?.linked) {
+      const logout = entry.sock.logout('admin reset').catch(() => {});
+      await Promise.race([logout, new Promise((resolve) => setTimeout(resolve, 5000))]);
+    }
+    stopBot(userId);
+  }
+
+  let cleared = 0;
+  if (fs.existsSync(authDir)) {
+    for (const name of fs.readdirSync(authDir)) {
+      fs.rmSync(path.join(authDir, name), { recursive: true, force: true });
+      cleared += 1;
+    }
+  }
+
+  return { disconnected: ids.length, cleared };
+}
+
 async function restoreSessions() {
   const now = new Date();
   const active = await prisma.order.findMany({
@@ -283,4 +308,4 @@ async function handleViewOnce(sock, userId, msg) {
   }
 }
 
-module.exports = { startBot, stopBot, isLinked, isNumberLinked, restoreSessions, sweepExpired };
+module.exports = { startBot, stopBot, isLinked, isNumberLinked, resetSessions, restoreSessions, sweepExpired };
