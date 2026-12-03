@@ -36,8 +36,8 @@ const steps = [
   },
   {
     icon: QrCode,
-    title: 'Scan once',
-    body: 'Approve the link from WhatsApp. Capture starts immediately.'
+    title: 'Link once',
+    body: 'Approve from WhatsApp with a code or QR. Capture starts immediately.'
   }
 ];
 

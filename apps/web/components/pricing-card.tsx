@@ -7,7 +7,7 @@ const features = [
   'One WhatsApp number per plan',
   'Capture view-once photos, videos and voice notes',
   'Renew early and the extra days stack',
-  'Pair once with a QR code'
+  'Pair once with a code or QR'
 ];
 
 export function PricingCard({

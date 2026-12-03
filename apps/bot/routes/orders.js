@@ -61,6 +61,26 @@ async function ensureUser(phoneNumber, accountId) {
   return prisma.user.update({ where: { id: user.id }, data: { ownerAccountId: accountId } });
 }
 
+async function sessionFor(order, accountId) {
+  const user = await ensureUser(order.phoneNumber, accountId);
+  let session = await prisma.session.findFirst({
+    where: { userId: user.id },
+    orderBy: { updatedAt: 'desc' }
+  });
+  if (session) {
+    await prisma.session.update({ where: { id: session.id }, data: { status: 'pending' } });
+  } else {
+    session = await prisma.session.create({
+      data: {
+        userId: user.id,
+        sessionPath: path.join(authDir, user.id),
+        status: 'pending'
+      }
+    });
+  }
+  return { user, session };
+}
+
 function readReference(body) {
   const reference = String(body?.reference ?? '').trim();
   return reference.length >= 4 ? reference : null;
@@ -176,32 +196,29 @@ router.post('/orders/:id/qr', requireAuth, wrap(async (req, res) => {
   });
   if (!order) return res.status(404).json({ error: 'not_found' });
   if (order.status !== 'approved') return res.status(403).json({ error: 'not_approved' });
+  if (!isActive(order, new Date())) return res.status(403).json({ error: 'expired' });
 
-  const now = new Date();
-  if (!isActive(order, now)) return res.status(403).json({ error: 'expired' });
-
-  const user = await ensureUser(order.phoneNumber, req.accountId);
-  let session = await prisma.session.findFirst({
-    where: { userId: user.id },
-    orderBy: { updatedAt: 'desc' }
-  });
-  if (session) {
-    await prisma.session.update({ where: { id: session.id }, data: { status: 'pending' } });
-  } else {
-    session = await prisma.session.create({
-      data: {
-        userId: user.id,
-        sessionPath: path.join(authDir, user.id),
-        status: 'pending'
-      }
-    });
-  }
-
+  const { user, session } = await sessionFor(order, req.accountId);
   const result = await startBot(user.id, { requestQr: true, sessionId: session.id });
   if (result.state === 'linked') return res.json({ alreadyLinked: true });
   if (result.state === 'reconnecting') return res.json({ reconnecting: true });
   if (!result.qr) return res.json({ connecting: true });
   res.json({ qr: await QRCode.toDataURL(result.qr, { margin: 1, width: 320 }) });
+}));
+
+router.post('/orders/:id/pair', orderLimiter, requireAuth, wrap(async (req, res) => {
+  const order = await prisma.order.findFirst({
+    where: { id: req.params.id, accountId: req.accountId }
+  });
+  if (!order) return res.status(404).json({ error: 'not_found' });
+  if (order.status !== 'approved') return res.status(403).json({ error: 'not_approved' });
+  if (!isActive(order, new Date())) return res.status(403).json({ error: 'expired' });
+
+  const { user, session } = await sessionFor(order, req.accountId);
+  const result = await startBot(user.id, { requestPairing: true, sessionId: session.id });
+  if (result.state === 'linked') return res.json({ alreadyLinked: true });
+  if (!result.code) return res.json({ reconnecting: true });
+  res.json({ code: result.code });
 }));
 
 module.exports = { router };

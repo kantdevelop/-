@@ -13,7 +13,7 @@ type Product = { name: string; price: number; currency: string; days: number };
 
 const needs = [
   { icon: Smartphone, title: 'A WhatsApp number', body: 'The number you already use. No new SIM.' },
-  { icon: QrCode, title: 'Your phone, once', body: 'Scan the pairing QR from Linked devices.' },
+  { icon: QrCode, title: 'Your phone, once', body: 'Link from Linked devices with a code or QR.' },
   { icon: Banknote, title: 'A transfer reference', body: 'The reference your bank gives you after paying.' }
 ];
 

@@ -30,13 +30,14 @@ function startBot(userId, options) {
   return run;
 }
 
-async function startBotInner(userId, { requestQr = false, sessionId } = {}) {
+async function startBotInner(userId, { requestQr = false, requestPairing = false, sessionId } = {}) {
   const previous = sessions.get(userId);
   if (previous?.linked && previous.sock) return { state: 'linked' };
 
   // Page polls for the QR; reuse the socket that is already pairing instead of
-  // restarting it (which would invalidate the code the user is scanning).
-  if (requestQr && previous) {
+  // restarting it (which would invalidate the code the user is scanning). A
+  // QR request after a pairing-code attempt must restart, or no QR appears.
+  if (requestQr && previous && previous.mode !== 'pairing') {
     if (!previous.pairing) return { state: 'reconnecting' };
     return previous.qr ? { state: 'qr', qr: previous.qr } : { state: 'connecting' };
   }
@@ -52,6 +53,14 @@ async function startBotInner(userId, { requestQr = false, sessionId } = {}) {
   if (!user) throw new Error('user not found');
   const { state, saveCreds } = await useMultiFileAuthState(path.join(authDir, userId));
 
+  // An abandoned pairing-code attempt leaves a provisional `me`. Without this
+  // reset the next socket takes the login path and never produces a QR.
+  if (!state.creds.registered && state.creds.me) {
+    state.creds.me = undefined;
+    state.creds.pairingCode = undefined;
+    await saveCreds();
+  }
+
   const sock = makeWASocket({
     auth: state,
     // WhatsApp withholds view-once media from web-class companions; only
@@ -66,6 +75,7 @@ async function startBotInner(userId, { requestQr = false, sessionId } = {}) {
     sessionId: sessionId ?? previous?.sessionId,
     qr: undefined,
     pairing: !state.creds.registered,
+    mode: requestPairing ? 'pairing' : 'qr',
     attempts: previous?.attempts ?? 0,
     reconnectTimer: undefined,
     intentional: false
@@ -131,6 +141,18 @@ async function startBotInner(userId, { requestQr = false, sessionId } = {}) {
 
   // Pairing itself is driven by the QR the socket emits on connection.update;
   // the page polls until it sees one.
+  if (!state.creds.registered && requestPairing) {
+    try {
+      // sendNode throws until the websocket is open; the first QR event is the
+      // reliable signal that registration is ready to accept a code.
+      await sock.waitForConnectionUpdate((update) => !!update.qr || update.connection === 'open', 15000);
+      const code = await sock.requestPairingCode(user.phoneNumber.split('@')[0]);
+      return { state: 'pairing', code };
+    } catch (err) {
+      stopBot(userId);
+      throw err;
+    }
+  }
   if (!state.creds.registered && requestQr) return { state: 'connecting' };
   return { state: 'reconnecting' };
 }

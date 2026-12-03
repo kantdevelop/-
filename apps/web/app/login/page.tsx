@@ -46,7 +46,7 @@ export default function Login() {
   return (
     <AuthShell
       title="Welcome back"
-      subtitle="Log in to see your numbers and pairing QR codes."
+      subtitle="Log in to see your numbers and link a device."
       footer={
         <>
           New here?{' '}

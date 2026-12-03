@@ -97,7 +97,7 @@ export default function Overview() {
           <EmptyState
             icon={Smartphone}
             title="No numbers yet"
-            body="Buy a plan, submit the WhatsApp number you want to unlock, and scan one QR code."
+            body="Buy a plan, submit the WhatsApp number you want to unlock, and link it with a code or QR."
             action={
               <Button render={<Link href="/buy" />}>
                 Buy your first plan
