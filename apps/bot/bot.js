@@ -10,6 +10,7 @@ const {
 } = require('baileys');
 const { prisma } = require('@viewonce/db');
 const { governingOrder } = require('./orders');
+const { enqueue } = require('./forward-queue');
 const { authDir } = require('./config');
 
 const logger = pino({ level: 'info' });
@@ -238,13 +239,15 @@ async function handleViewOnce(sock, userId, msg) {
   });
   if (!buffer || buffer.length === 0) throw new Error('empty media buffer');
 
-  if (imageMsg) {
-    await sock.sendMessage(targetChatId, { image: buffer, caption: `🔓 View Once image from: ${sender}` });
-  } else if (videoMsg) {
-    await sock.sendMessage(targetChatId, { video: buffer, caption: `🔓 View Once video from: ${sender}` });
-  } else if (audioMsg) {
-    await sock.sendMessage(targetChatId, { audio: buffer, mimetype: audioMsg.mimetype || 'audio/mp4' });
-  }
+  await enqueue(userId, async () => {
+    if (imageMsg) {
+      await sock.sendMessage(targetChatId, { image: buffer, caption: `🔓 View Once image from: ${sender}` });
+    } else if (videoMsg) {
+      await sock.sendMessage(targetChatId, { video: buffer, caption: `🔓 View Once video from: ${sender}` });
+    } else if (audioMsg) {
+      await sock.sendMessage(targetChatId, { audio: buffer, mimetype: audioMsg.mimetype || 'audio/mp4' });
+    }
+  });
 
   logger.info({ userId, sender }, 'intercepted view once');
 }
