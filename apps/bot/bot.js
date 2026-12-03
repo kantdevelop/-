@@ -171,6 +171,26 @@ function isLinked(userId) {
   return sessions.get(userId)?.linked === true;
 }
 
+// End an active subscription's device: log it out, drop credentials, and mark
+// the session expired so a restart cannot restore it.
+async function unlinkNumber(phoneNumber) {
+  const user = await prisma.user.findUnique({
+    where: { phoneNumber: `${phoneNumber}@s.whatsapp.net` },
+    select: { id: true }
+  });
+  if (!user) return false;
+
+  const entry = sessions.get(user.id);
+  if (entry?.linked) {
+    const logout = entry.sock.logout('subscription terminated').catch(() => {});
+    await Promise.race([logout, new Promise((resolve) => setTimeout(resolve, 5000))]);
+  }
+  stopBot(user.id);
+  fs.rmSync(path.join(authDir, user.id), { recursive: true, force: true });
+  await prisma.session.updateMany({ where: { userId: user.id }, data: { status: 'expired' } });
+  return true;
+}
+
 async function isNumberLinked(phoneNumber) {
   const user = await prisma.user.findUnique({
     where: { phoneNumber: `${phoneNumber}@s.whatsapp.net` },
@@ -283,4 +303,4 @@ async function handleViewOnce(sock, userId, msg) {
   }
 }
 
-module.exports = { startBot, stopBot, isLinked, isNumberLinked, restoreSessions, sweepExpired };
+module.exports = { startBot, stopBot, isLinked, isNumberLinked, unlinkNumber, restoreSessions, sweepExpired };

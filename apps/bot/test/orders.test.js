@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { normalizePhone, isActive, governingOrder, findBlocker, nextExpiry, orderView } = require('../orders');
+const { normalizePhone, isActive, governingOrder, activeByNumber, findBlocker, nextExpiry, orderView } = require('../orders');
 
 const day = 24 * 60 * 60 * 1000;
 const now = new Date('2026-11-28T12:00:00Z');
@@ -56,4 +56,16 @@ test('only the governing order reports linked', () => {
   assert.equal(orderView(renewal, [active, renewal], now, true).linked, false);
   assert.equal(orderView(active, [active], now, true).daysLeft, 10);
   assert.equal(orderView(active, [active], now, true).status, 'approved');
+});
+
+test('active sessions keep one latest order per number', () => {
+  const later = order({ id: 'o2', expiresAt: new Date(now.getTime() + 40 * day) });
+  const expired = order({ id: 'o3', expiresAt: new Date(now.getTime() - 1) });
+  const rejected = order({ id: 'o4', status: 'rejected' });
+  const other = order({ id: 'o5', phoneNumber: '2348099999999' });
+
+  const rows = activeByNumber([order(), expired, rejected, later, other], now);
+  assert.equal(rows.length, 2);
+  assert.equal(rows.find((row) => row.phoneNumber === '2348012345678').id, 'o2');
+  assert.equal(rows.find((row) => row.phoneNumber === '2348099999999').id, 'o5');
 });

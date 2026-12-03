@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { Check, X } from 'lucide-react';
+import { Check, Power, X } from 'lucide-react';
 import { PageHeader } from '@/components/page-header';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -23,7 +23,17 @@ type AdminOrder = {
   accountEmail: string;
 };
 
-const tabs = ['pending', 'approved', 'rejected'] as const;
+type AdminSession = {
+  orderId: string;
+  phoneNumber: string;
+  accountEmail: string;
+  approvedAt: string | null;
+  expiresAt: string;
+  daysLeft: number;
+  linked: boolean;
+};
+
+const tabs = ['pending', 'approved', 'rejected', 'sessions'] as const;
 type Tab = (typeof tabs)[number];
 
 export default function Admin() {
@@ -31,11 +41,14 @@ export default function Admin() {
   const [authed, setAuthed] = useState(false);
   const [tab, setTab] = useState<Tab>('pending');
   const [orders, setOrders] = useState<AdminOrder[] | null>(null);
+  const [sessions, setSessions] = useState<AdminSession[] | null>(null);
   const [message, setMessage] = useState('');
+  const [notice, setNotice] = useState('');
   const [busyId, setBusyId] = useState('');
 
   async function load(status: Tab, secret = password) {
-    const res = await fetch(`${BASE}/api/admin/orders?status=${status}`, {
+    const path = status === 'sessions' ? '/api/admin/sessions' : `/api/admin/orders?status=${status}`;
+    const res = await fetch(`${BASE}${path}`, {
       headers: { 'x-admin-password': secret }
     });
     if (res.status === 401) {
@@ -44,10 +57,12 @@ export default function Admin() {
       return false;
     }
     if (!res.ok) {
-      setMessage('Could not load orders.');
+      setMessage(status === 'sessions' ? 'Could not load sessions.' : 'Could not load orders.');
       return false;
     }
-    setOrders(await res.json());
+    const data = await res.json();
+    if (status === 'sessions') setSessions(data);
+    else setOrders(data);
     setMessage('');
     setAuthed(true);
     return true;
@@ -89,13 +104,40 @@ export default function Admin() {
     }
   }
 
+  async function terminate(sessionRow: AdminSession) {
+    if (!window.confirm(`End the subscription for +${sessionRow.phoneNumber}? The bot will be unlinked immediately.`)) {
+      return;
+    }
+    setNotice('');
+    setBusyId(sessionRow.orderId);
+    try {
+      const res = await fetch(`${BASE}/api/admin/orders/${sessionRow.orderId}/terminate`, {
+        method: 'POST',
+        headers: { 'x-admin-password': password }
+      });
+      if (res.status === 401) {
+        setMessage('Wrong password.');
+        setAuthed(false);
+        return;
+      }
+      if (!res.ok) {
+        setMessage('Could not terminate that subscription.');
+        return;
+      }
+      const loaded = await load('sessions');
+      if (loaded) setNotice(`Subscription ended for +${sessionRow.phoneNumber}.`);
+    } finally {
+      setBusyId('');
+    }
+  }
+
   const money = (value: number) => `₦${value.toLocaleString()}`;
 
   return (
     <>
       <PageHeader
         title="Admin"
-        description="Approvals only. The password stays in this tab; it is never stored."
+        description="Approve payments, review active sessions and terminate subscriptions."
       />
 
       <form onSubmit={submit} className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5 sm:flex-row sm:items-end">
@@ -121,7 +163,13 @@ export default function Admin() {
         </Alert>
       )}
 
-      <div className="mt-6 flex flex-wrap gap-2" role="group" aria-label="Order status">
+      {notice && (
+        <Alert className="mt-4 border-emerald-200 bg-emerald-50 text-emerald-800">
+          {notice}
+        </Alert>
+      )}
+
+      <div className="mt-6 flex flex-wrap gap-2" role="group" aria-label="Admin views">
         {tabs.map((name) => (
           <Button
             key={name}
@@ -131,15 +179,80 @@ export default function Admin() {
             aria-pressed={tab === name}
             onClick={() => selectTab(name)}
           >
-            {name[0].toUpperCase() + name.slice(1)}
+            {name === 'sessions' ? 'Sessions' : name[0].toUpperCase() + name.slice(1)}
           </Button>
         ))}
       </div>
 
-      {orders === null && authed && <p className="mt-4 text-sm text-muted-foreground">Loading…</p>}
-      {orders?.length === 0 && <p className="mt-4 text-sm text-muted-foreground">Nothing in this tab.</p>}
+      {tab !== 'sessions' && orders === null && authed && (
+        <p className="mt-4 text-sm text-muted-foreground">Loading…</p>
+      )}
+      {tab !== 'sessions' && orders?.length === 0 && (
+        <p className="mt-4 text-sm text-muted-foreground">Nothing in this tab.</p>
+      )}
+      {tab === 'sessions' && sessions === null && authed && (
+        <p className="mt-4 text-sm text-muted-foreground">Loading…</p>
+      )}
+      {tab === 'sessions' && sessions?.length === 0 && (
+        <p className="mt-4 text-sm text-muted-foreground">No active subscriptions.</p>
+      )}
 
-      <div className="mt-4 grid gap-4 md:grid-cols-2">
+      {tab === 'sessions' && sessions && sessions.length > 0 && (
+        <div className="mt-4 overflow-x-auto rounded-2xl border border-border bg-card">
+          <table className="w-full min-w-[680px] text-left text-sm">
+            <thead className="border-b border-border text-xs uppercase tracking-wide text-muted-foreground">
+              <tr>
+                <th className="px-4 py-3 font-medium">Number</th>
+                <th className="px-4 py-3 font-medium">Account</th>
+                <th className="px-4 py-3 font-medium">Status</th>
+                <th className="px-4 py-3 font-medium">Days left</th>
+                <th className="px-4 py-3 font-medium">Expires</th>
+                <th className="px-4 py-3 text-right font-medium">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sessions.map((sessionRow) => (
+                <tr key={sessionRow.orderId} className="border-b border-border last:border-0">
+                  <td className="px-4 py-3 font-medium tabular-nums">+{sessionRow.phoneNumber}</td>
+                  <td className="max-w-[220px] break-all px-4 py-3 text-muted-foreground">
+                    {sessionRow.accountEmail}
+                  </td>
+                  <td className="px-4 py-3">
+                    <span
+                      className={
+                        sessionRow.linked
+                          ? 'inline-flex rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-700'
+                          : 'inline-flex rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-muted-foreground'
+                      }
+                    >
+                      {sessionRow.linked ? 'Linked' : 'Not linked'}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 tabular-nums">{sessionRow.daysLeft}</td>
+                  <td className="px-4 py-3 text-muted-foreground">
+                    {new Date(sessionRow.expiresAt).toLocaleDateString()}
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="destructive"
+                      disabled={busyId === sessionRow.orderId}
+                      onClick={() => terminate(sessionRow)}
+                    >
+                      <Power className="size-4" aria-hidden="true" />
+                      Terminate
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {tab !== 'sessions' && (
+        <div className="mt-4 grid gap-4 md:grid-cols-2">
         {orders?.map((order) => (
           <section key={order.id} className="rounded-2xl border border-border bg-card p-5">
             <div className="flex items-start justify-between gap-3">
@@ -186,7 +299,8 @@ export default function Admin() {
             )}
           </section>
         ))}
-      </div>
+        </div>
+      )}
     </>
   );
 }
