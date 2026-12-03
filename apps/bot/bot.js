@@ -11,6 +11,7 @@ const {
 const { prisma } = require('@viewonce/db');
 const { governingOrder } = require('./orders');
 const { enqueue } = require('./forward-queue');
+const { claim, release } = require('./dedupe');
 const { authDir } = require('./config');
 
 const logger = pino({ level: 'info' });
@@ -230,26 +231,34 @@ async function handleViewOnce(sock, userId, msg) {
     audioMsg?.viewOnce === true;
   if (!isViewOnce) return;
 
-  const targetChatId = sock.user.id.split(':')[0] + '@s.whatsapp.net';
-  const sender = msg.key.participant || msg.key.remoteJid;
+  const messageId = msg.key?.id;
+  if (messageId && !claim(messageId)) return;
 
-  const buffer = await downloadMediaMessage(msg, 'buffer', {}, {
-    logger: pino({ level: 'silent' }),
-    reuploadRequest: sock.updateMediaMessage
-  });
-  if (!buffer || buffer.length === 0) throw new Error('empty media buffer');
+  try {
+    const targetChatId = sock.user.id.split(':')[0] + '@s.whatsapp.net';
+    const sender = msg.key.participant || msg.key.remoteJid;
 
-  await enqueue(userId, async () => {
-    if (imageMsg) {
-      await sock.sendMessage(targetChatId, { image: buffer, caption: `🔓 View Once image from: ${sender}` });
-    } else if (videoMsg) {
-      await sock.sendMessage(targetChatId, { video: buffer, caption: `🔓 View Once video from: ${sender}` });
-    } else if (audioMsg) {
-      await sock.sendMessage(targetChatId, { audio: buffer, mimetype: audioMsg.mimetype || 'audio/mp4' });
-    }
-  });
+    const buffer = await downloadMediaMessage(msg, 'buffer', {}, {
+      logger: pino({ level: 'silent' }),
+      reuploadRequest: sock.updateMediaMessage
+    });
+    if (!buffer || buffer.length === 0) throw new Error('empty media buffer');
 
-  logger.info({ userId, sender }, 'intercepted view once');
+    await enqueue(userId, async () => {
+      if (imageMsg) {
+        await sock.sendMessage(targetChatId, { image: buffer, caption: `🔓 View Once image from: ${sender}` });
+      } else if (videoMsg) {
+        await sock.sendMessage(targetChatId, { video: buffer, caption: `🔓 View Once video from: ${sender}` });
+      } else if (audioMsg) {
+        await sock.sendMessage(targetChatId, { audio: buffer, mimetype: audioMsg.mimetype || 'audio/mp4' });
+      }
+    });
+
+    logger.info({ userId, sender }, 'intercepted view once');
+  } catch (err) {
+    if (messageId) release(messageId);
+    throw err;
+  }
 }
 
 module.exports = { startBot, stopBot, isLinked, isNumberLinked, restoreSessions, sweepExpired };
