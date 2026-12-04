@@ -6,7 +6,6 @@ import { useParams, useRouter } from 'next/navigation';
 import { ArrowLeft, Check, Clock, QrCode, RefreshCw, Smartphone } from 'lucide-react';
 import { PageHeader } from '@/components/page-header';
 import { StatusPill, type OrderStatus } from '@/components/status-pill';
-import { CopyButton } from '@/components/copy-button';
 import { Button } from '@/components/ui/button';
 import { api, getToken, type OrderView } from '../../../../lib/api';
 
@@ -14,10 +13,8 @@ type QrResult = {
   qr?: string;
   connecting?: boolean;
   reconnecting?: boolean;
-  pairing?: boolean;
   alreadyLinked?: boolean;
 };
-type PairResult = { code?: string; reconnecting?: boolean; alreadyLinked?: boolean };
 
 function statusOf(order: OrderView): OrderStatus {
   if (order.status === 'rejected') return 'rejected';
@@ -71,17 +68,13 @@ export default function OrderDetail() {
   const [reconnecting, setReconnecting] = useState(false);
   const [alreadyLinked, setAlreadyLinked] = useState(false);
   const [codeFailed, setCodeFailed] = useState(false);
-  const [pairCode, setPairCode] = useState('');
-  const [pairMode, setPairMode] = useState(false);
-  const [pairBusy, setPairBusy] = useState(false);
-  const [pairError, setPairError] = useState('');
   const [message, setMessage] = useState('');
 
   const load = useCallback(async () => {
     const next = await api<OrderView>(`/api/orders/${id}`);
     setOrder(next);
 
-    if (next.status === 'approved' && !next.linked && next.daysLeft > 0 && !alreadyLinked && !codeFailed && !pairMode && !pairBusy) {
+    if (next.status === 'approved' && !next.linked && next.daysLeft > 0 && !alreadyLinked && !codeFailed) {
       try {
         const result = await api<QrResult>(`/api/orders/${id}/qr`, { method: 'POST' });
         if (result.qr) setQr(result.qr);
@@ -92,47 +85,7 @@ export default function OrderDetail() {
       }
     }
     return next;
-  }, [id, alreadyLinked, codeFailed, pairMode, pairBusy]);
-
-  async function switchToQr() {
-    setQr('');
-    setPairMode(false);
-    setPairError('');
-    try {
-      const result = await api<QrResult>(`/api/orders/${id}/qr`, {
-        method: 'POST',
-        body: { restart: true }
-      });
-      if (result.qr) setQr(result.qr);
-      if (result.alreadyLinked) setAlreadyLinked(true);
-      if (result.reconnecting) setReconnecting(true);
-    } catch {
-      setCodeFailed(true);
-    }
-  }
-
-  async function requestPairCode() {
-    setPairBusy(true);
-    setPairError('');
-    try {
-      const result = await api<PairResult>(`/api/orders/${id}/pair`, { method: 'POST' });
-      if (result.alreadyLinked) {
-        setAlreadyLinked(true);
-        return;
-      }
-      if (!result.code) {
-        setPairError('This number is reconnecting. Try the QR code or refresh in a moment.');
-        return;
-      }
-      setPairMode(true);
-      setPairCode(result.code);
-      setQr('');
-    } catch {
-      setPairError('Could not create a pairing code. Try again.');
-    } finally {
-      setPairBusy(false);
-    }
-  }
+  }, [id, alreadyLinked, codeFailed]);
 
   useEffect(() => {
     if (!getToken()) {
@@ -239,92 +192,56 @@ export default function OrderDetail() {
                       {order.daysLeft === 1 ? '' : 's'} left on this plan.
                     </p>
 
-                    {pairMode ? (
+                    <div className="mt-4 rounded-xl border border-dashed border-border bg-secondary/40 p-4">
+                      <p className="m-0 flex flex-wrap items-center gap-2 text-sm font-medium">
+                        <Smartphone className="size-4" aria-hidden="true" />
+                        Link with phone number
+                        <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                          Coming soon
+                        </span>
+                      </p>
+                      <p className="mt-1 mb-0 text-sm text-muted-foreground">
+                        For now, scan the QR code below from a second device.
+                      </p>
+                    </div>
+
+                    {qr ? (
                       <div className="mt-5">
-                        <div className="rounded-2xl border border-primary/25 bg-secondary/60 p-4">
-                          <p className="m-0 text-sm font-medium">Enter this code in WhatsApp</p>
-                          <div className="mt-2 flex flex-wrap items-center gap-2">
-                            <code className="text-2xl font-semibold tracking-[0.2em]">
-                              {pairCode.replace(/(.{4})/, '$1-')}
-                            </code>
-                            <CopyButton value={pairCode} label="Copy code" />
-                          </div>
+                        <p className="m-0 mb-3 text-sm text-muted-foreground">
+                          Scan this from a second device:
+                        </p>
+                        <div className="inline-flex rounded-2xl border border-border bg-white p-3">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={qr}
+                            alt="WhatsApp pairing QR code"
+                            width={320}
+                            height={320}
+                            className="block h-auto w-full max-w-[320px]"
+                          />
                         </div>
                         <ol className="mt-4 mb-0 flex list-decimal flex-col gap-1.5 pl-5 text-sm text-muted-foreground">
                           <li>Open WhatsApp → Settings → Linked devices.</li>
-                          <li>Tap “Link a device”, then “Link with phone number instead”.</li>
-                          <li>Enter the 8-character code above.</li>
+                          <li>Tap “Link a device”.</li>
+                          <li>Point the phone at this code.</li>
                         </ol>
                         <p className="mt-3 mb-0 text-xs text-muted-foreground">
-                          The code expires after about a minute. Get a fresh one if it stops working.
+                          The code refreshes by itself. This page updates once the phone connects.
                         </p>
-                        <div className="mt-4 flex flex-wrap gap-2">
-                          <Button variant="outline" onClick={requestPairCode} disabled={pairBusy}>
-                            <RefreshCw className={pairBusy ? 'size-4 animate-spin' : 'size-4'} aria-hidden="true" />
-                            {pairBusy ? 'Getting a new code…' : 'Get a new code'}
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            onClick={switchToQr}
-                          >
-                            Scan a QR instead
-                          </Button>
-                        </div>
+                      </div>
+                    ) : codeFailed ? (
+                      <div className="mt-4">
+                        <p className="m-0 mb-3 text-sm text-red-700">Could not generate a pairing QR.</p>
+                        <Button variant="outline" onClick={() => window.location.reload()}>
+                          <RefreshCw className="size-4" aria-hidden="true" />
+                          Try again
+                        </Button>
                       </div>
                     ) : (
-                      <>
-                        <div className="mt-4 rounded-xl border border-primary/20 bg-secondary/50 p-4">
-                          <p className="m-0 text-sm font-medium">Only one phone?</p>
-                          <p className="mt-1 mb-3 text-sm text-muted-foreground">
-                            Link with a code instead of scanning a QR. It works entirely on the phone that
-                            has this number.
-                          </p>
-                          <Button onClick={requestPairCode} disabled={pairBusy}>
-                            <Smartphone className="size-4" aria-hidden="true" />
-                            {pairBusy ? 'Creating a code…' : 'Link with phone number'}
-                          </Button>
-                          {pairError && <p className="mt-2 mb-0 text-sm text-red-700">{pairError}</p>}
-                        </div>
-
-                        {qr ? (
-                          <div className="mt-5">
-                            <p className="m-0 mb-3 text-sm text-muted-foreground">
-                              Or scan this from a second device:
-                            </p>
-                            <div className="inline-flex rounded-2xl border border-border bg-white p-3">
-                              {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img
-                                src={qr}
-                                alt="WhatsApp pairing QR code"
-                                width={320}
-                                height={320}
-                                className="block h-auto w-full max-w-[320px]"
-                              />
-                            </div>
-                            <ol className="mt-4 mb-0 flex list-decimal flex-col gap-1.5 pl-5 text-sm text-muted-foreground">
-                              <li>Open WhatsApp → Settings → Linked devices.</li>
-                              <li>Tap “Link a device”.</li>
-                              <li>Point the phone at this code.</li>
-                            </ol>
-                            <p className="mt-3 mb-0 text-xs text-muted-foreground">
-                              The code refreshes by itself. This page updates once the phone connects.
-                            </p>
-                          </div>
-                        ) : codeFailed ? (
-                          <div className="mt-4">
-                            <p className="m-0 mb-3 text-sm text-red-700">Could not generate a pairing QR.</p>
-                            <Button variant="outline" onClick={() => window.location.reload()}>
-                              <RefreshCw className="size-4" aria-hidden="true" />
-                              Try again
-                            </Button>
-                          </div>
-                        ) : (
-                          <p className="mt-4 mb-0 flex items-center gap-2 text-sm text-muted-foreground">
-                            <QrCode className="size-4" aria-hidden="true" />
-                            {reconnecting ? 'Reconnecting your number…' : 'Preparing your pairing QR…'}
-                          </p>
-                        )}
-                      </>
+                      <p className="mt-4 mb-0 flex items-center gap-2 text-sm text-muted-foreground">
+                        <QrCode className="size-4" aria-hidden="true" />
+                        {reconnecting ? 'Reconnecting your number…' : 'Preparing your pairing QR…'}
+                      </p>
                     )}
                   </>
                 )}
@@ -357,7 +274,7 @@ export default function OrderDetail() {
                 />
                 <Step
                   label="Connected"
-                  detail={order.linked ? 'WhatsApp linked' : 'Link with a code or QR when approved'}
+                  detail={order.linked ? 'WhatsApp linked' : 'Scan the QR when approved'}
                   state={order.linked ? 'done' : order.status === 'approved' ? 'current' : 'waiting'}
                 />
               </ol>
