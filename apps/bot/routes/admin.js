@@ -1,7 +1,7 @@
 const crypto = require('node:crypto');
 const express = require('express');
 const { prisma } = require('@viewonce/db');
-const { findBlocker, nextExpiry, activeByNumber } = require('../orders');
+const { findBlocker, nextExpiry } = require('../orders');
 const { isLinked, unlinkNumber } = require('../bot');
 const { wrap } = require('./auth');
 const config = require('../config');
@@ -37,7 +37,7 @@ function requireAdmin(req, res, next) {
 const daysLeft = (expiresAt, now) =>
   expiresAt ? Math.max(0, Math.ceil((expiresAt - now) / DAY_MS)) : 0;
 
-function present(order, now) {
+function present(order, now, linked = false) {
   return {
     id: order.id,
     phoneNumber: order.phoneNumber,
@@ -48,36 +48,16 @@ function present(order, now) {
     approvedAt: order.approvedAt,
     expiresAt: order.expiresAt,
     daysLeft: daysLeft(order.expiresAt, now),
+    linked,
     accountEmail: order.account.email
   };
 }
 
 router.use(requireAdmin);
 
-router.get('/sessions', wrap(async (req, res) => {
-  const now = new Date();
-  const active = await prisma.order.findMany({
-    where: { status: 'approved', expiresAt: { gt: now } },
-    include: { account: { select: { email: true } } }
-  });
-  const rows = activeByNumber(active, now);
-
-  const users = await prisma.user.findMany({
-    where: { phoneNumber: { in: rows.map((order) => `${order.phoneNumber}@s.whatsapp.net`) } },
-    select: { id: true, phoneNumber: true }
-  });
-  const userIds = new Map(users.map((user) => [user.phoneNumber, user.id]));
-
-  res.json(rows.map((order) => ({
-    orderId: order.id,
-    phoneNumber: order.phoneNumber,
-    accountEmail: order.account.email,
-    approvedAt: order.approvedAt,
-    expiresAt: order.expiresAt,
-    daysLeft: daysLeft(order.expiresAt, now),
-    linked: isLinked(userIds.get(`${order.phoneNumber}@s.whatsapp.net`))
-  })));
-}));
+router.get('/ping', (req, res) => {
+  res.json({ ok: true });
+});
 
 router.post('/orders/:id/terminate', wrap(async (req, res) => {
   const order = await prisma.order.findUnique({ where: { id: req.params.id } });
@@ -107,8 +87,17 @@ router.get('/orders', wrap(async (req, res) => {
     include: { account: { select: { email: true } } }
   });
 
+  const users = await prisma.user.findMany({
+    where: {
+      phoneNumber: { in: [...new Set(orders.map((order) => `${order.phoneNumber}@s.whatsapp.net`))] }
+    },
+    select: { id: true, phoneNumber: true }
+  });
+  const userIds = new Map(users.map((user) => [user.phoneNumber, user.id]));
+
   const now = new Date();
-  res.json(orders.map((order) => present(order, now)));
+  res.json(orders.map((order) =>
+    present(order, now, isLinked(userIds.get(`${order.phoneNumber}@s.whatsapp.net`)))));
 }));
 
 router.post('/orders/:id/approve', wrap(async (req, res) => {

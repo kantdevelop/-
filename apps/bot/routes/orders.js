@@ -199,7 +199,11 @@ router.post('/orders/:id/qr', requireAuth, wrap(async (req, res) => {
   if (!isActive(order, new Date())) return res.status(403).json({ error: 'expired' });
 
   const { user, session } = await sessionFor(order, req.accountId);
-  const result = await startBot(user.id, { requestQr: true, sessionId: session.id });
+  const result = await startBot(user.id, {
+    requestQr: true,
+    restart: req.body?.restart === true,
+    sessionId: session.id
+  });
   if (result.state === 'linked') return res.json({ alreadyLinked: true });
   if (result.state === 'reconnecting') return res.json({ reconnecting: true });
   if (!result.qr) return res.json({ connecting: true });

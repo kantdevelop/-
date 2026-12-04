@@ -10,7 +10,13 @@ import { CopyButton } from '@/components/copy-button';
 import { Button } from '@/components/ui/button';
 import { api, getToken, type OrderView } from '../../../../lib/api';
 
-type QrResult = { qr?: string; connecting?: boolean; reconnecting?: boolean; alreadyLinked?: boolean };
+type QrResult = {
+  qr?: string;
+  connecting?: boolean;
+  reconnecting?: boolean;
+  pairing?: boolean;
+  alreadyLinked?: boolean;
+};
 type PairResult = { code?: string; reconnecting?: boolean; alreadyLinked?: boolean };
 
 function statusOf(order: OrderView): OrderStatus {
@@ -88,13 +94,25 @@ export default function OrderDetail() {
     return next;
   }, [id, alreadyLinked, codeFailed, pairMode, pairBusy]);
 
-  function switchToQr() {
+  async function switchToQr() {
     setQr('');
     setPairMode(false);
     setPairError('');
+    try {
+      const result = await api<QrResult>(`/api/orders/${id}/qr`, {
+        method: 'POST',
+        body: { restart: true }
+      });
+      if (result.qr) setQr(result.qr);
+      if (result.alreadyLinked) setAlreadyLinked(true);
+      if (result.reconnecting) setReconnecting(true);
+    } catch {
+      setCodeFailed(true);
+    }
   }
 
-  async function requestPairCode() {    setPairBusy(true);
+  async function requestPairCode() {
+    setPairBusy(true);
     setPairError('');
     try {
       const result = await api<PairResult>(`/api/orders/${id}/pair`, { method: 'POST' });

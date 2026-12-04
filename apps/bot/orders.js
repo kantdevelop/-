@@ -21,16 +21,6 @@ function governingOrder(orders, now) {
   return active[0] ?? null;
 }
 
-function activeByNumber(orders, now) {
-  const byNumber = new Map();
-  for (const order of orders) {
-    if (!isActive(order, now)) continue;
-    const current = byNumber.get(order.phoneNumber);
-    if (!current || order.expiresAt > current.expiresAt) byNumber.set(order.phoneNumber, order);
-  }
-  return [...byNumber.values()];
-}
-
 function findBlocker(orders, accountId, now) {
   return orders.find((order) => order.accountId !== accountId &&
     ((order.status === 'pending' && now - new Date(order.createdAt).getTime() < PENDING_TTL_MS) ||
@@ -58,4 +48,4 @@ function orderView(order, orders, now, linked) {
   };
 }
 
-module.exports = { normalizePhone, isActive, governingOrder, activeByNumber, findBlocker, nextExpiry, orderView };
+module.exports = { normalizePhone, isActive, governingOrder, findBlocker, nextExpiry, orderView };

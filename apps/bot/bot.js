@@ -30,14 +30,14 @@ function startBot(userId, options) {
   return run;
 }
 
-async function startBotInner(userId, { requestQr = false, requestPairing = false, sessionId } = {}) {
+async function startBotInner(userId, { requestQr = false, requestPairing = false, restart = false, sessionId } = {}) {
   const previous = sessions.get(userId);
   if (previous?.linked && previous.sock) return { state: 'linked' };
 
-  // Page polls for the QR; reuse the socket that is already pairing instead of
-  // restarting it (which would invalidate the code the user is scanning). A
-  // QR request after a pairing-code attempt must restart, or no QR appears.
-  if (requestQr && previous && previous.mode !== 'pairing') {
+  // Reuse an in-progress pairing socket. Restarting it would invalidate the
+  // code the user is typing, so background QR polls must leave it alone.
+  if (requestQr && previous && !restart) {
+    if (previous.mode === 'pairing') return { state: 'pairing' };
     if (!previous.pairing) return { state: 'reconnecting' };
     return previous.qr ? { state: 'qr', qr: previous.qr } : { state: 'connecting' };
   }

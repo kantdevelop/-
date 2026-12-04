@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { Check, Power, X } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { Check, Loader2, Power, RefreshCw, X } from 'lucide-react';
 import { PageHeader } from '@/components/page-header';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -20,142 +21,194 @@ type AdminOrder = {
   approvedAt: string | null;
   expiresAt: string | null;
   daysLeft: number;
-  accountEmail: string;
-};
-
-type AdminSession = {
-  orderId: string;
-  phoneNumber: string;
-  accountEmail: string;
-  approvedAt: string | null;
-  expiresAt: string;
-  daysLeft: number;
   linked: boolean;
+  accountEmail: string;
 };
 
-const tabs = ['pending', 'approved', 'rejected', 'sessions'] as const;
-type Tab = (typeof tabs)[number];
+type Filter = 'all' | 'live' | 'pending' | 'approved' | 'rejected';
+
+function stateOf(order: AdminOrder) {
+  if (order.status === 'pending') {
+    return { label: 'Pending', className: 'bg-amber-100 text-amber-800' };
+  }
+  if (order.status === 'rejected') {
+    return { label: 'Rejected', className: 'bg-red-100 text-red-700' };
+  }
+  if (order.daysLeft <= 0) {
+    return { label: 'Expired', className: 'bg-secondary text-muted-foreground' };
+  }
+  if (order.linked) {
+    return { label: 'Live', className: 'bg-emerald-100 text-emerald-700' };
+  }
+  return { label: 'Approved', className: 'bg-primary/10 text-primary' };
+}
+
+const filters: { value: Filter; label: string }[] = [
+  { value: 'all', label: 'All orders' },
+  { value: 'live', label: 'Live sessions' },
+  { value: 'pending', label: 'Pending' },
+  { value: 'approved', label: 'Approved' },
+  { value: 'rejected', label: 'Rejected' }
+];
 
 export default function Admin() {
+  const router = useRouter();
   const [password, setPassword] = useState('');
   const [authed, setAuthed] = useState(false);
-  const [tab, setTab] = useState<Tab>('pending');
+  const [checking, setChecking] = useState(false);
   const [orders, setOrders] = useState<AdminOrder[] | null>(null);
-  const [sessions, setSessions] = useState<AdminSession[] | null>(null);
+  const [filter, setFilter] = useState<Filter>('all');
   const [message, setMessage] = useState('');
   const [notice, setNotice] = useState('');
   const [busyId, setBusyId] = useState('');
 
-  async function load(status: Tab, secret = password) {
-    const path = status === 'sessions' ? '/api/admin/sessions' : `/api/admin/orders?status=${status}`;
-    const res = await fetch(`${BASE}${path}`, {
+  async function load(secret = password) {
+    const res = await fetch(`${BASE}/api/admin/orders`, {
       headers: { 'x-admin-password': secret }
     });
     if (res.status === 401) {
-      setMessage('Wrong password.');
-      setAuthed(false);
+      router.replace('/');
       return false;
     }
     if (!res.ok) {
-      setMessage(status === 'sessions' ? 'Could not load sessions.' : 'Could not load orders.');
+      setMessage('Could not load orders.');
       return false;
     }
-    const data = await res.json();
-    if (status === 'sessions') setSessions(data);
-    else setOrders(data);
+    setOrders(await res.json());
     setMessage('');
-    setAuthed(true);
     return true;
   }
 
-  function submit(event: FormEvent) {
+  async function authenticate(event: FormEvent) {
     event.preventDefault();
-    load(tab);
-  }
-
-  function selectTab(next: Tab) {
-    setTab(next);
-    if (authed) load(next);
+    if (checking) return;
+    setChecking(true);
+    setMessage('');
+    try {
+      const res = await fetch(`${BASE}/api/admin/ping`, {
+        headers: { 'x-admin-password': password }
+      });
+      if (!res.ok) {
+        router.replace('/');
+        return;
+      }
+      setAuthed(true);
+      await load(password);
+    } catch {
+      setMessage('Could not reach the server. Try again.');
+    } finally {
+      setChecking(false);
+    }
   }
 
   async function act(order: AdminOrder, action: 'approve' | 'reject') {
     setBusyId(order.id);
+    setNotice('');
+    setMessage('');
     try {
       const res = await fetch(`${BASE}/api/admin/orders/${order.id}/${action}`, {
         method: 'POST',
         headers: { 'x-admin-password': password }
       });
       if (res.status === 401) {
-        setMessage('Wrong password.');
-        setAuthed(false);
+        router.replace('/');
         return;
       }
-      const failure = res.ok
-        ? ''
-        : res.status === 409
-          ? ((await res.json().catch(() => ({}))).error === 'number_active'
-              ? 'That number is now held by another order.'
-              : 'This order is no longer pending. The list has been refreshed.')
-          : 'Could not update the order.';
-      const loaded = await load(tab);
-      if (loaded && failure) setMessage(failure);
+      if (!res.ok) {
+        const error = (await res.json().catch(() => ({}))).error;
+        setMessage(
+          error === 'number_active'
+            ? 'That number is now held by another order.'
+            : 'Could not update that order.'
+        );
+        return;
+      }
+      const loaded = await load();
+      if (loaded) {
+        setNotice(
+          action === 'approve' ? `Approved +${order.phoneNumber}.` : `Rejected +${order.phoneNumber}.`
+        );
+      }
     } finally {
       setBusyId('');
     }
   }
 
-  async function terminate(sessionRow: AdminSession) {
-    if (!window.confirm(`End the subscription for +${sessionRow.phoneNumber}? The bot will be unlinked immediately.`)) {
+  async function terminate(order: AdminOrder) {
+    if (!window.confirm(`End the subscription for +${order.phoneNumber}? The bot will be unlinked immediately.`)) {
       return;
     }
+    setBusyId(order.id);
     setNotice('');
-    setBusyId(sessionRow.orderId);
+    setMessage('');
     try {
-      const res = await fetch(`${BASE}/api/admin/orders/${sessionRow.orderId}/terminate`, {
+      const res = await fetch(`${BASE}/api/admin/orders/${order.id}/terminate`, {
         method: 'POST',
         headers: { 'x-admin-password': password }
       });
       if (res.status === 401) {
-        setMessage('Wrong password.');
-        setAuthed(false);
+        router.replace('/');
         return;
       }
       if (!res.ok) {
         setMessage('Could not terminate that subscription.');
         return;
       }
-      const loaded = await load('sessions');
-      if (loaded) setNotice(`Subscription ended for +${sessionRow.phoneNumber}.`);
+      const loaded = await load();
+      if (loaded) setNotice(`Subscription ended for +${order.phoneNumber}.`);
     } finally {
       setBusyId('');
     }
   }
 
-  const money = (value: number) => `₦${value.toLocaleString()}`;
+  if (!authed) {
+    return (
+      <div className="fixed inset-0 z-50 grid place-items-center bg-background/80 p-4 backdrop-blur-sm">
+        <form
+          onSubmit={authenticate}
+          className="w-full max-w-sm rounded-2xl border border-border bg-card p-6 shadow-xl"
+        >
+          <h1 className="font-heading text-xl font-semibold">Admin access</h1>
+          <p className="mt-1 mb-0 text-sm text-muted-foreground">
+            Enter the admin password to open the dashboard.
+          </p>
+
+          <Label htmlFor="admin-password" className="mt-5">
+            Password
+          </Label>
+          <Input
+            id="admin-password"
+            type="password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            autoComplete="off"
+            autoFocus
+            required
+          />
+
+          {message && <p className="mt-2 mb-0 text-sm text-red-700">{message}</p>}
+
+          <Button type="submit" className="mt-5 w-full" disabled={checking}>
+            {checking && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
+            {checking ? 'Validating password…' : 'Open dashboard'}
+          </Button>
+        </form>
+      </div>
+    );
+  }
+
+  const rows = (orders ?? []).filter((order) => {
+    if (filter === 'all') return true;
+    if (filter === 'live') return order.status === 'approved' && order.daysLeft > 0 && order.linked;
+    return order.status === filter;
+  });
 
   return (
     <>
       <PageHeader
         title="Admin"
-        description="Approve payments, review active sessions and terminate subscriptions."
+        description="Live sessions, payment approvals and active subscriptions."
       />
-
-      <form onSubmit={submit} className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5 sm:flex-row sm:items-end">
-        <div className="flex flex-1 flex-col gap-2">
-          <Label htmlFor="admin-password">Admin password</Label>
-          <Input
-            id="admin-password"
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete="off"
-            required
-          />
-        </div>
-        <Button type="submit" className="sm:w-auto">
-          Load
-        </Button>
-      </form>
 
       {message && (
         <Alert variant="destructive" className="mt-4">
@@ -164,141 +217,132 @@ export default function Admin() {
       )}
 
       {notice && (
-        <Alert className="mt-4 border-emerald-200 bg-emerald-50 text-emerald-800">
-          {notice}
-        </Alert>
+        <Alert className="mt-4 border-emerald-200 bg-emerald-50 text-emerald-800">{notice}</Alert>
       )}
 
-      <div className="mt-6 flex flex-wrap gap-2" role="group" aria-label="Admin views">
-        {tabs.map((name) => (
-          <Button
-            key={name}
-            type="button"
-            size="sm"
-            variant={tab === name ? 'default' : 'secondary'}
-            aria-pressed={tab === name}
-            onClick={() => selectTab(name)}
-          >
-            {name === 'sessions' ? 'Sessions' : name[0].toUpperCase() + name.slice(1)}
-          </Button>
-        ))}
+      <div className="mt-6 flex flex-wrap items-center gap-2">
+        <Label htmlFor="filter" className="sr-only">
+          Filter by status
+        </Label>
+        <select
+          id="filter"
+          value={filter}
+          onChange={(event) => setFilter(event.target.value as Filter)}
+          className="h-11 rounded-lg border border-input bg-card px-3 text-sm"
+        >
+          {filters.map((item) => (
+            <option key={item.value} value={item.value}>
+              {item.label}
+            </option>
+          ))}
+        </select>
+        <p className="m-0 text-sm text-muted-foreground">
+          {rows.length} order{rows.length === 1 ? '' : 's'}
+        </p>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="ml-auto"
+          disabled={busyId !== ''}
+          onClick={() => load()}
+        >
+          <RefreshCw className="size-4" aria-hidden="true" />
+          Refresh
+        </Button>
       </div>
 
-      {tab !== 'sessions' && orders === null && authed && (
-        <p className="mt-4 text-sm text-muted-foreground">Loading…</p>
-      )}
-      {tab !== 'sessions' && orders?.length === 0 && (
-        <p className="mt-4 text-sm text-muted-foreground">Nothing in this tab.</p>
-      )}
-      {tab === 'sessions' && sessions === null && authed && (
-        <p className="mt-4 text-sm text-muted-foreground">Loading…</p>
-      )}
-      {tab === 'sessions' && sessions?.length === 0 && (
-        <p className="mt-4 text-sm text-muted-foreground">No active subscriptions.</p>
+      {orders === null && <p className="mt-4 text-sm text-muted-foreground">Loading…</p>}
+
+      {orders !== null && rows.length === 0 && (
+        <p className="mt-4 text-sm text-muted-foreground">No orders match this filter.</p>
       )}
 
-      {tab === 'sessions' && sessions && sessions.length > 0 && (
+      {rows.length > 0 && (
         <div className="mt-4 overflow-x-auto rounded-2xl border border-border bg-card">
-          <table className="w-full min-w-[680px] text-left text-sm">
+          <table className="w-full min-w-[960px] text-left text-sm">
             <thead className="border-b border-border text-xs uppercase tracking-wide text-muted-foreground">
               <tr>
                 <th className="px-4 py-3 font-medium">Number</th>
                 <th className="px-4 py-3 font-medium">Account</th>
                 <th className="px-4 py-3 font-medium">Status</th>
+                <th className="px-4 py-3 font-medium">Linked</th>
                 <th className="px-4 py-3 font-medium">Days left</th>
                 <th className="px-4 py-3 font-medium">Expires</th>
-                <th className="px-4 py-3 text-right font-medium">Action</th>
+                <th className="px-4 py-3 font-medium">Reference</th>
+                <th className="px-4 py-3 font-medium">Amount</th>
+                <th className="px-4 py-3 text-right font-medium">Actions</th>
               </tr>
             </thead>
             <tbody>
-              {sessions.map((sessionRow) => (
-                <tr key={sessionRow.orderId} className="border-b border-border last:border-0">
-                  <td className="px-4 py-3 font-medium tabular-nums">+{sessionRow.phoneNumber}</td>
-                  <td className="max-w-[220px] break-all px-4 py-3 text-muted-foreground">
-                    {sessionRow.accountEmail}
-                  </td>
-                  <td className="px-4 py-3">
-                    <span
-                      className={
-                        sessionRow.linked
-                          ? 'inline-flex rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-700'
-                          : 'inline-flex rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-muted-foreground'
-                      }
-                    >
-                      {sessionRow.linked ? 'Linked' : 'Not linked'}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 tabular-nums">{sessionRow.daysLeft}</td>
-                  <td className="px-4 py-3 text-muted-foreground">
-                    {new Date(sessionRow.expiresAt).toLocaleDateString()}
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="destructive"
-                      disabled={busyId === sessionRow.orderId}
-                      onClick={() => terminate(sessionRow)}
-                    >
-                      <Power className="size-4" aria-hidden="true" />
-                      Terminate
-                    </Button>
-                  </td>
-                </tr>
-              ))}
+              {rows.map((order) => {
+                const state = stateOf(order);
+                const pending = order.status === 'pending';
+                const canTerminate = order.status === 'approved' && order.daysLeft > 0;
+                const busy = busyId === order.id;
+
+                return (
+                  <tr key={order.id} className="border-b border-border last:border-0">
+                    <td className="px-4 py-3 font-medium tabular-nums">+{order.phoneNumber}</td>
+                    <td className="max-w-[200px] break-all px-4 py-3 text-muted-foreground">
+                      {order.accountEmail}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${state.className}`}
+                      >
+                        {state.label}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-muted-foreground">{order.linked ? 'Yes' : '—'}</td>
+                    <td className="px-4 py-3 tabular-nums">
+                      {order.status === 'approved' ? order.daysLeft : '—'}
+                    </td>
+                    <td className="px-4 py-3 text-muted-foreground">
+                      {order.expiresAt ? new Date(order.expiresAt).toLocaleDateString() : '—'}
+                    </td>
+                    <td className="max-w-[140px] break-all px-4 py-3 text-muted-foreground">
+                      {order.reference}
+                    </td>
+                    <td className="px-4 py-3 tabular-nums">₦{order.amount.toLocaleString()}</td>
+                    <td className="px-4 py-3">
+                      <div className="flex justify-end gap-1.5">
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={!pending || busy}
+                          onClick={() => act(order, 'approve')}
+                        >
+                          <Check className="size-4" aria-hidden="true" />
+                          Approve
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          disabled={!pending || busy}
+                          onClick={() => act(order, 'reject')}
+                        >
+                          <X className="size-4" aria-hidden="true" />
+                          Reject
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="destructive"
+                          disabled={!canTerminate || busy}
+                          onClick={() => terminate(order)}
+                        >
+                          <Power className="size-4" aria-hidden="true" />
+                          Terminate
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
-        </div>
-      )}
-
-      {tab !== 'sessions' && (
-        <div className="mt-4 grid gap-4 md:grid-cols-2">
-        {orders?.map((order) => (
-          <section key={order.id} className="rounded-2xl border border-border bg-card p-5">
-            <div className="flex items-start justify-between gap-3">
-              <p className="m-0 font-heading text-lg font-semibold tabular-nums">+{order.phoneNumber}</p>
-              <p className="m-0 text-sm font-medium">{money(order.amount)}</p>
-            </div>
-
-            <p className="mt-1 mb-0 break-all text-sm text-muted-foreground">{order.accountEmail}</p>
-
-            <p className="mt-3 mb-0 text-sm">
-              Ref: <strong className="break-all">{order.reference}</strong>
-            </p>
-
-            <p className="mt-2 mb-0 text-xs text-muted-foreground">
-              Created {new Date(order.createdAt).toLocaleString()}
-              {order.approvedAt ? ` · approved ${new Date(order.approvedAt).toLocaleString()}` : ''}
-              {order.status === 'approved'
-                ? ` · ${order.daysLeft} day${order.daysLeft === 1 ? '' : 's'} left`
-                : ''}
-            </p>
-
-            {order.status === 'pending' && (
-              <div className="mt-4 flex gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={busyId === order.id}
-                  onClick={() => act(order, 'approve')}
-                >
-                  <Check className="size-4" aria-hidden="true" />
-                  Approve
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  disabled={busyId === order.id}
-                  onClick={() => act(order, 'reject')}
-                >
-                  <X className="size-4" aria-hidden="true" />
-                  Reject
-                </Button>
-              </div>
-            )}
-          </section>
-        ))}
         </div>
       )}
     </>
