@@ -47,6 +47,8 @@ export default function Login() {
     <AuthShell
       title="Welcome back"
       subtitle="Log in to your Bot_marketplace account."
+      reversed
+      panelMode="dispatch"
       footer={
         <>
           New here?{' '}

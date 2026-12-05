@@ -8,11 +8,12 @@ import {
   Check,
   Eye,
   ShieldCheck,
+  Snowflake,
   TrendingUp,
   Zap,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
+import { cn, LIST_PRICE, naira, PROMO_LABEL, PROMO_PRICE } from '@/lib/utils';
 
 type Platform = 'wa' | 'tg' | 'ig' | 'tw';
 
@@ -40,7 +41,6 @@ const BOTS = [
     reviews: 312,
     desc: 'Automatically saves view-once photos, videos, and voice notes from your WhatsApp account into a private archive.',
     features: ['Saves photos, videos & audio', 'Silent — no reply to sender', 'QR or phone number pairing'],
-    price: 9.99,
     Icon: Eye,
   },
   {
@@ -51,7 +51,6 @@ const BOTS = [
     reviews: 187,
     desc: 'AI-powered auto-responder that handles customer messages, FAQs, and lead qualification around the clock.',
     features: ['Custom keyword triggers', 'AI-generated responses', 'Business hours scheduling'],
-    price: 14.99,
     Icon: Bot,
   },
   {
@@ -62,7 +61,6 @@ const BOTS = [
     reviews: 98,
     desc: 'Downloads and archives WhatsApp statuses from your contacts before they expire after 24 hours.',
     features: ['Photos & videos captured', 'Daily digest summary', 'Contact filter list'],
-    price: 7.99,
     Icon: Camera,
   },
   {
@@ -73,7 +71,6 @@ const BOTS = [
     reviews: 224,
     desc: 'Full-featured Telegram group moderation: auto-ban spammers, verify new members, and enforce rules without manual work.',
     features: ['Anti-spam & anti-flood', 'New member CAPTCHA', 'Custom warning system'],
-    price: 12.99,
     Icon: ShieldCheck,
   },
   {
@@ -84,7 +81,6 @@ const BOTS = [
     reviews: 143,
     desc: 'Targeted Instagram growth automation: smart follow/unfollow, comment engagement, and hashtag-based audience discovery.',
     features: ['Hashtag & location targeting', 'Safe engagement limits', 'Daily growth analytics'],
-    price: 29.99,
     Icon: TrendingUp,
   },
   {
@@ -95,7 +91,6 @@ const BOTS = [
     reviews: 201,
     desc: 'Schedule tweets, auto-retweet from lists, monitor brand mentions, and auto-reply to keywords in real time.',
     features: ['Tweet scheduler & queue', 'Keyword auto-reply', 'Mention & DM monitoring'],
-    price: 19.99,
     Icon: Zap,
   },
 ];
@@ -148,7 +143,7 @@ export function BotGrid() {
           return (
             <div
               key={bot.id}
-              className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 transition-all hover:border-primary/40 hover:-translate-y-0.5 hover:shadow-[var(--shadow-card)]"
+              className="flex flex-col gap-4 rounded-2xl border border-white/70 bg-white/60 p-5 shadow-[0_10px_30px_-20px_rgba(3,105,161,0.35)] backdrop-blur-xl transition-all hover:border-primary/40 hover:-translate-y-0.5 hover:shadow-[var(--shadow-card)]"
             >
               <div className="flex items-start gap-3.5">
                 <div
@@ -186,10 +181,17 @@ export function BotGrid() {
                 ))}
               </ul>
 
-              <div className="mt-auto flex items-center justify-between border-t border-border pt-4">
+              <div className="mt-auto flex items-end justify-between border-t border-border pt-4">
                 <div>
-                  <span className="font-heading text-xl font-semibold tabular-nums">${bot.price}</span>
-                  <span className="text-xs text-muted-foreground"> / month</span>
+                  <span className="mb-1 inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">
+                    <Snowflake className="size-3" aria-hidden="true" />
+                    {PROMO_LABEL}
+                  </span>
+                  <p className="m-0 flex items-baseline gap-1.5">
+                    <span className="text-sm text-muted-foreground line-through tabular-nums">{naira(LIST_PRICE)}</span>
+                    <span className="font-heading text-xl font-semibold tabular-nums">{naira(PROMO_PRICE)}</span>
+                    <span className="text-xs text-muted-foreground">/ 30 days</span>
+                  </p>
                 </div>
                 <Button size="sm" render={<Link href="/signup" />}>
                   Get Bot

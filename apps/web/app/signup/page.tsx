@@ -47,6 +47,7 @@ export default function Signup() {
     <AuthShell
       title="Create your account"
       subtitle="Start deploying social media bots in minutes."
+      panelMode="connect"
       footer={
         <>
           Already have an account?{' '}

@@ -160,3 +160,26 @@ h3 {
     @apply bg-background text-foreground;
   }
 }
+
+@keyframes auth-card-in {
+  from { opacity: 0; transform: translateY(18px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.auth-card-enter {
+  animation: auth-card-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Landing hero: bubbles drift up through the scene */
+@keyframes hero-bubble {
+  0%   { transform: translateY(0) translateX(0); opacity: 0; }
+  10%  { opacity: 0.9; }
+  50%  { transform: translateY(-45vh) translateX(12px); }
+  90%  { opacity: 0.6; }
+  100% { transform: translateY(-95vh) translateX(-8px); opacity: 0; }
+}
+.hero-bubble {
+  animation: hero-bubble 14s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-bubble { animation: none; opacity: 0; }
+}
