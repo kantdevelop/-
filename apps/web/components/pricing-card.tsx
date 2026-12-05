@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
+import { cn, LIST_PRICE } from '@/lib/utils';
 
 const features = [
   'One WhatsApp number per plan',
@@ -11,7 +11,7 @@ const features = [
 ];
 
 export function PricingCard({
-  price = 5000,
+  price = 2000,
   days = 30,
   href = '/signup',
   cta = 'Get started',
@@ -33,8 +33,13 @@ export function PricingCard({
       <span className="inline-flex rounded-full bg-secondary px-3 py-1 text-xs font-semibold text-primary">
         One plan
       </span>
-      <p className="mt-4 mb-1 font-heading text-4xl font-semibold tracking-tight">
-        ₦{price.toLocaleString()}
+      <p className="mt-4 mb-1 flex items-baseline gap-2 font-heading tracking-tight">
+        {price < LIST_PRICE && (
+          <span className="text-xl font-medium text-muted-foreground line-through">
+            ₦{LIST_PRICE.toLocaleString()}
+          </span>
+        )}
+        <span className="text-4xl font-semibold">₦{price.toLocaleString()}</span>
       </p>
       <p className="m-0 text-sm text-muted-foreground">for {days} days from approval</p>
 

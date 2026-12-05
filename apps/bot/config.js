@@ -7,7 +7,7 @@ const env = process.env;
 module.exports = {
   dataDir,
   authDir: path.join(dataDir, 'auth'),
-  price: Number(env.PRICE || 5000),
+  price: Number(env.PRICE || 2000),
   currency: env.PRICE_CURRENCY || 'NGN',
   planDays: Number(env.PLAN_DAYS || 30),
   bankName: env.BANK_NAME || '',

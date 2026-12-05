@@ -6,7 +6,7 @@ import { Check, ChevronDown, Eye, Search } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { PageHeader } from '@/components/page-header';
 import { Input } from '@/components/ui/input';
-import { cn } from '@/lib/utils';
+import { cn, LIST_PRICE } from '@/lib/utils';
 
 /* ── types ───────────────────────────────────────────────────── */
 
@@ -47,7 +47,7 @@ const BOTS: BotListing[] = [
     platformBg:    PLATFORM_COLORS.WhatsApp.bg,
     rating: 4.9,
     reviews: 312,
-    price: 5000,
+    price: 2000,
     currency: '₦',
     period: 'month',
     desc: 'Automatically saves view-once photos, videos, and voice notes from your WhatsApp account into a private archive before they disappear.',
@@ -311,6 +311,11 @@ export default function Marketplace() {
 
               <div className="mt-auto flex items-center justify-between gap-3 border-t border-border pt-4">
                 <div className="leading-none">
+                  {bot.price < LIST_PRICE && (
+                    <span className="mr-2 text-xs font-medium text-muted-foreground line-through">
+                      {bot.currency}{LIST_PRICE.toLocaleString()}
+                    </span>
+                  )}
                   <span className="font-heading text-xl font-bold tabular-nums">
                     {bot.currency}{bot.price.toLocaleString()}
                   </span>

@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { api, ApiError, getToken, type OrderView } from '../../../lib/api';
 import { countries } from '../../../lib/countries';
+import { LIST_PRICE } from '../../../lib/utils';
 
 type Config = {
   bankName: string;
@@ -84,7 +85,8 @@ export default function Buy() {
   }
 
   const product = config?.product;
-  const price = product ? `₦${product.price.toLocaleString()}` : '₦5,000';
+  const amount = product?.price ?? 2000;
+  const price = `₦${amount.toLocaleString()}`;
 
   return (
     <>
@@ -119,7 +121,14 @@ export default function Buy() {
           </div>
 
           <p className="mt-4 mb-1 text-sm text-muted-foreground">Amount</p>
-          <p className="m-0 font-heading text-3xl font-semibold">{price}</p>
+          <p className="m-0 flex items-baseline gap-2 font-heading">
+            {amount < LIST_PRICE && (
+              <span className="text-base font-medium text-muted-foreground line-through">
+                ₦{LIST_PRICE.toLocaleString()}
+              </span>
+            )}
+            <span className="text-3xl font-semibold">{price}</span>
+          </p>
           <p className="mt-1 mb-0 text-xs text-muted-foreground">
             {product?.days ?? 30} days from approval
           </p>

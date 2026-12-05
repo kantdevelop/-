@@ -26,7 +26,7 @@ export default function Market() {
     api<Product>('/api/products', { auth: false }).then(setProduct).catch(() => {});
   }, []);
 
-  const price = product?.price ?? 5000;
+  const price = product?.price ?? 2000;
   const days = product?.days ?? 30;
 
   return (
