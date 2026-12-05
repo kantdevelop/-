@@ -39,7 +39,7 @@ export default function Account() {
 
   return (
     <>
-      <PageHeader title="Account" description="Your login and plan summary." />
+      <PageHeader title="Account" description="Your login and subscription summary." />
 
       {message && (
         <p className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{message}</p>
@@ -47,13 +47,13 @@ export default function Account() {
 
       <div className="grid gap-4 sm:grid-cols-2">
         <section className="rounded-2xl border border-border bg-card p-5">
-          <h2 className="mb-4 text-sm font-semibold text-muted-foreground">Login</h2>
+          <h2 className="mb-4 text-sm font-semibold text-muted-foreground">Login details</h2>
           <p className="m-0 text-xs text-muted-foreground">Email</p>
           <p className="mt-1 mb-0 font-medium break-all">{email || '—'}</p>
         </section>
 
         <section className="rounded-2xl border border-border bg-card p-5">
-          <h2 className="mb-4 text-sm font-semibold text-muted-foreground">Plans</h2>
+          <h2 className="mb-4 text-sm font-semibold text-muted-foreground">Subscriptions</h2>
           <div className="flex gap-8">
             <div>
               <p className="m-0 text-xs text-muted-foreground">Active</p>
@@ -69,11 +69,11 @@ export default function Account() {
 
       <div className="mt-6 flex flex-col gap-3 sm:flex-row">
         <Button variant="outline" render={<Link href="/orders" />}>
-          My numbers
+          My Bots
           <ArrowRight className="size-4" aria-hidden="true" />
         </Button>
         <Button variant="outline" render={<Link href="/buy" />}>
-          Buy a plan
+          Get a Bot
           <ArrowRight className="size-4" aria-hidden="true" />
         </Button>
         <Button variant="ghost" className="text-destructive sm:ml-auto" onClick={signOut}>

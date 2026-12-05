@@ -46,7 +46,7 @@ export default function Signup() {
   return (
     <AuthShell
       title="Create your account"
-      subtitle="One account, as many numbers as you want to unlock."
+      subtitle="Start deploying social media bots in minutes."
       footer={
         <>
           Already have an account?{' '}

@@ -89,19 +89,19 @@ export default function Buy() {
   return (
     <>
       <Link
-        href="/orders"
+        href="/marketplace"
         className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground no-underline hover:text-foreground"
       >
         <ArrowLeft className="size-4" aria-hidden="true" />
-        My numbers
+        Marketplace
       </Link>
 
       <PageHeader
-        title={renewOf ? 'Renew your plan' : 'Pay and submit'}
+        title={renewOf ? 'Renew subscription' : 'Subscribe to a bot'}
         description={
           renewOf
             ? 'Transfer the amount, then submit the reference your bank gave you.'
-            : 'Transfer the amount, then tell us the number and your bank reference.'
+            : 'Transfer the amount, then submit your WhatsApp number and bank reference.'
         }
       />
 

@@ -7,39 +7,39 @@
 /* Design tokens: primitive → semantic → component. Components only read the
    semantic layer, so the whole app re-themes from here. */
 :root {
-  --violet-50: #faf7ff;
-  --violet-100: #f2ebff;
-  --violet-200: #e6d9ff;
-  --violet-300: #cdb4fb;
-  --violet-500: #8b5cf6;
-  --violet-600: #7c3aed;
-  --violet-700: #6d28d9;
-  --violet-800: #5b21b6;
-  --violet-900: #3b0f6f;
-  --ink-900: #1c1330;
-  --ink-700: #3d3556;
-  --ink-500: #6b6484;
+  --sky-50: #F0F9FF;
+  --sky-100: #E0F2FE;
+  --sky-200: #BAE6FD;
+  --sky-300: #7DD3FC;
+  --sky-500: #0EA5E9;
+  --sky-600: #0284C7;
+  --sky-700: #0369A1;
+  --sky-800: #075985;
+  --sky-900: #0C4A6E;
+  --ink-900: #0F172A;
+  --ink-700: #334155;
+  --ink-500: #64748B;
   --white: #ffffff;
   --danger-50: #fef3f2;
   --danger-200: #fecdca;
   --danger-600: #b42318;
 
-  --font-sans: 'Roboto', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-display: 'Roboto Slab', Georgia, serif;
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Space Grotesk', system-ui, sans-serif;
 
   --surface: var(--white);
-  --bg: var(--violet-50);
+  --bg: var(--sky-50);
   --text: var(--ink-900);
   --text-soft: var(--ink-700);
-  --primary-hover: var(--violet-800);
+  --primary-hover: var(--sky-800);
   --on-primary: var(--white);
-  --focus: var(--violet-300);
+  --focus: var(--sky-300);
 
   --radius-card: 18px;
   --radius-control: 12px;
   --control-height: 48px;
-  --shadow-card: 0 20px 45px -25px rgba(60, 20, 120, 0.35), 0 2px 6px rgba(60, 20, 120, 0.06);
-  --shadow-btn: 0 8px 18px -10px rgba(109, 40, 217, 0.65);
+  --shadow-card: 0 20px 45px -25px rgba(2, 100, 180, 0.28), 0 2px 6px rgba(2, 100, 180, 0.06);
+  --shadow-btn: 0 8px 18px -10px rgba(3, 105, 161, 0.6);
 
   --space-1: 0.25rem;
   --space-2: 0.5rem;
@@ -49,33 +49,33 @@
   --space-6: 2rem;
 
   /* shadcn semantics mapped onto the violet palette */
-  --background: var(--violet-50);
+  --background: var(--sky-50);
   --foreground: var(--ink-900);
   --card: var(--white);
   --card-foreground: var(--ink-900);
   --popover: var(--white);
   --popover-foreground: var(--ink-900);
-  --primary: var(--violet-700);
+  --primary: var(--sky-700);
   --primary-foreground: var(--white);
-  --secondary: var(--violet-100);
-  --secondary-foreground: var(--violet-900);
-  --muted: var(--violet-100);
+  --secondary: var(--sky-100);
+  --secondary-foreground: var(--sky-900);
+  --muted: var(--sky-100);
   --muted-foreground: var(--ink-500);
-  --accent: var(--violet-100);
-  --accent-foreground: var(--violet-900);
+  --accent: var(--sky-100);
+  --accent-foreground: var(--sky-900);
   --destructive: var(--danger-600);
-  --border: var(--violet-200);
-  --input: var(--violet-200);
-  --ring: var(--violet-300);
+  --border: var(--sky-200);
+  --input: var(--sky-200);
+  --ring: var(--sky-300);
   --radius: 0.75rem;
-  --sidebar: var(--violet-50);
+  --sidebar: var(--sky-50);
   --sidebar-foreground: var(--ink-900);
-  --sidebar-primary: var(--violet-700);
+  --sidebar-primary: var(--sky-700);
   --sidebar-primary-foreground: var(--white);
-  --sidebar-accent: var(--violet-100);
-  --sidebar-accent-foreground: var(--violet-900);
-  --sidebar-border: var(--violet-200);
-  --sidebar-ring: var(--violet-300);
+  --sidebar-accent: var(--sky-100);
+  --sidebar-accent-foreground: var(--sky-900);
+  --sidebar-border: var(--sky-200);
+  --sidebar-ring: var(--sky-300);
 }
 
 @theme inline {
@@ -134,8 +134,8 @@ body {
   line-height: 1.55;
   color: var(--text);
   background:
-    radial-gradient(60rem 40rem at 110% -10%, var(--violet-100), transparent 60%),
-    radial-gradient(50rem 35rem at -20% 110%, var(--violet-100), transparent 55%),
+    radial-gradient(60rem 40rem at 110% -10%, var(--sky-100), transparent 60%),
+    radial-gradient(50rem 35rem at -20% 110%, var(--sky-100), transparent 55%),
     var(--bg);
   -webkit-font-smoothing: antialiased;
 }

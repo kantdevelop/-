@@ -35,12 +35,12 @@ export default function Orders() {
   return (
     <>
       <PageHeader
-        title="My numbers"
-        description="Each number has its own plan and its own clock."
+        title="My Bots"
+        description="Each subscription runs on its own plan."
         action={
-          <Button render={<Link href="/buy" />}>
+          <Button render={<Link href="/marketplace" />}>
             <Plus className="size-4" aria-hidden="true" />
-            Buy for another number
+            Add another bot
           </Button>
         }
       />
@@ -60,10 +60,10 @@ export default function Orders() {
         <EmptyState
           icon={Smartphone}
           title="No numbers yet"
-          body="Buy a plan for the WhatsApp number you want to unlock. You can add more numbers later."
+          body="Get a bot subscription, link your account, and it starts immediately."
           action={
-            <Button render={<Link href="/buy" />}>
-              Buy your first plan
+            <Button render={<Link href="/marketplace" />}>
+              Browse marketplace
               <ArrowRight className="size-4" aria-hidden="true" />
             </Button>
           }
@@ -96,7 +96,7 @@ export default function Orders() {
 
             <div className="mt-4 flex flex-wrap gap-2">
               <Button size="sm" variant="outline" render={<Link href={`/orders/${order.id}`} />}>
-                Track / pair
+                Manage
               </Button>
               {order.status !== 'pending' && (
                 <Button size="sm" variant="secondary" render={<Link href={`/buy?renew=${order.id}`} />}>

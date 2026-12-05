@@ -7,8 +7,8 @@ import { Logo } from '@/components/logo';
 import { Button } from '@/components/ui/button';
 
 const links = [
+  { href: '/#bots', label: 'Browse' },
   { href: '/#how', label: 'How it works' },
-  { href: '/#pricing', label: 'Pricing' },
   { href: '/#faq', label: 'FAQ' }
 ];
 
@@ -37,13 +37,13 @@ export function SiteHeader() {
             Log in
           </Link>
           <Button render={<Link href="/signup" />} className="ml-2">
-            Get started
+            Get a Bot
           </Button>
         </nav>
 
         <div className="flex items-center gap-2 md:hidden">
           <Button render={<Link href="/signup" />}>
-            Get started
+            Get a Bot
           </Button>
           <Button
             variant="ghost"

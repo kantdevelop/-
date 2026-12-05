@@ -46,11 +46,11 @@ export default function Overview() {
   return (
     <>
       <PageHeader
-        title="Overview"
-        description={email ? `Signed in as ${email}.` : 'Everything running on your account.'}
+        title="Dashboard"
+        description={email ? `Signed in as ${email}.` : 'Everything running on your Bot_marketplace account.'}
         action={
-          <Button render={<Link href="/buy" />}>
-            Buy a plan
+          <Button render={<Link href="/marketplace" />}>
+            Get a Bot
             <ArrowRight className="size-4" aria-hidden="true" />
           </Button>
         }
@@ -66,7 +66,7 @@ export default function Overview() {
         </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-3">
-          <StatCard label="Active numbers" value={active.length} hint="Approved and not expired" />
+          <StatCard label="Active bots" value={active.length} hint="Approved and not expired" />
           <StatCard
             label="Days left"
             value={nearest === null ? '—' : nearest}
@@ -78,7 +78,7 @@ export default function Overview() {
 
       <section className="mt-8">
         <div className="mb-4 flex items-center justify-between gap-3">
-          <h2 className="m-0 text-lg font-semibold">Your numbers</h2>
+          <h2 className="m-0 text-lg font-semibold">Your bots</h2>
           {!!orders?.length && (
             <Link href="/orders" className="text-sm font-medium text-primary">
               View all
@@ -97,7 +97,7 @@ export default function Overview() {
           <EmptyState
             icon={Smartphone}
             title="No numbers yet"
-            body="Buy a plan, submit the WhatsApp number you want to unlock, and link it with a code or QR."
+            body="Buy a plan, choose the bot you want to deploy, and link your account."
             action={
               <Button render={<Link href="/buy" />}>
                 Buy your first plan
@@ -112,7 +112,7 @@ export default function Overview() {
             <Link
               key={order.id}
               href={`/orders/${order.id}`}
-              className="flex flex-col gap-2 rounded-2xl border border-border bg-card p-4 no-underline transition-colors hover:border-[var(--violet-300)] sm:flex-row sm:items-center sm:justify-between"
+              className="flex flex-col gap-2 rounded-2xl border border-border bg-card p-4 no-underline transition-colors hover:border-primary/40 sm:flex-row sm:items-center sm:justify-between"
             >
               <div className="min-w-0">
                 <p className="m-0 font-heading text-lg font-semibold tabular-nums">+{order.phoneNumber}</p>

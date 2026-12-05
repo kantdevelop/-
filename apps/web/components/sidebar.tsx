@@ -2,14 +2,14 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { CreditCard, LayoutDashboard, LogOut, Smartphone, User } from 'lucide-react';
+import { Bot, LayoutDashboard, LogOut, ShoppingCart, User } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export const navItems = [
-  { href: '/overview', label: 'Overview', icon: LayoutDashboard },
-  { href: '/buy', label: 'Buy plan', icon: CreditCard },
-  { href: '/orders', label: 'My numbers', icon: Smartphone },
-  { href: '/account', label: 'Account', icon: User }
+  { href: '/overview', label: 'Dashboard', icon: LayoutDashboard },
+  { href: '/marketplace', label: 'Get a Bot', icon: ShoppingCart },
+  { href: '/orders',   label: 'My Bots',    icon: Bot },
+  { href: '/account',  label: 'Account',    icon: User }
 ];
 
 export function SidebarNav({
@@ -49,9 +49,14 @@ export function SidebarNav({
       </nav>
 
       <div className="border-t border-border p-3">
-        <p className="mb-2 truncate px-3 text-xs text-muted-foreground" title={email}>
-          {email || 'Signed in'}
-        </p>
+        <div className="mb-2 flex items-center gap-2.5 px-3">
+          <span className="grid size-7 shrink-0 place-items-center rounded-full bg-secondary text-xs font-semibold text-primary">
+            {email ? email[0].toUpperCase() : '?'}
+          </span>
+          <p className="m-0 min-w-0 truncate text-xs text-muted-foreground" title={email}>
+            {email || 'Signed in'}
+          </p>
+        </div>
         <button
           type="button"
           onClick={onSignOut}

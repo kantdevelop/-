@@ -3,9 +3,9 @@ import { Logo } from '@/components/logo';
 
 const columns = [
   {
-    title: 'Product',
+    title: 'Marketplace',
     links: [
-      { href: '/market', label: 'Plans' },
+      { href: '/#bots', label: 'Browse bots' },
       { href: '/login', label: 'Log in' },
       { href: '/signup', label: 'Create account' }
     ]
@@ -15,7 +15,7 @@ const columns = [
     links: [
       { href: '/#faq', label: 'FAQ' },
       { href: '/#how', label: 'How it works' },
-      { href: '/#pricing', label: 'Pricing' }
+      { href: '/#bots', label: 'Bot catalog' }
     ]
   }
 ];
@@ -27,7 +27,7 @@ export function SiteFooter() {
         <div className="md:col-span-2">
           <Logo />
           <p className="mt-3 mb-0 max-w-sm text-sm text-muted-foreground">
-            Capture the photos and videos WhatsApp only lets people see once, on your own number.
+            Browse, compare, and deploy social media automation bots for WhatsApp, Telegram, Instagram, and more.
           </p>
         </div>
 
@@ -49,8 +49,8 @@ export function SiteFooter() {
 
       <div className="border-t border-border">
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-2 px-4 py-5 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <p className="m-0">© {new Date().getFullYear()} View Once. All rights reserved.</p>
-          <p className="m-0">Payments are verified by hand before a plan starts.</p>
+          <p className="m-0">© {new Date().getFullYear()} Bot_marketplace. All rights reserved.</p>
+          <p className="m-0">Every bot is verified before listing.</p>
         </div>
       </div>
     </footer>

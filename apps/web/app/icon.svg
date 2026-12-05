@@ -1,5 +1,34 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <rect width="64" height="64" rx="16" fill="#6d28d9"/>
-  <path d="M32 21c-8.5 0-15.2 5.6-18 11 2.8 5.4 9.5 11 18 11s15.2-5.6 18-11c-2.8-5.4-9.5-11-18-11z" fill="none" stroke="#fff" stroke-width="3.5" stroke-linejoin="round"/>
-  <circle cx="32" cy="32" r="5.5" fill="#fff"/>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0EA5E9"/>
+      <stop offset="100%" stop-color="#0369A1"/>
+    </linearGradient>
+  </defs>
+
+  <!-- background -->
+  <rect width="64" height="64" rx="14" fill="url(#bg)"/>
+
+  <!-- antenna stem -->
+  <rect x="30" y="7" width="4" height="10" rx="2" fill="rgba(255,255,255,0.9)"/>
+  <!-- antenna tip -->
+  <circle cx="32" cy="6" r="3" fill="white"/>
+
+  <!-- head shell -->
+  <rect x="10" y="18" width="44" height="32" rx="9" fill="rgba(255,255,255,0.12)" stroke="rgba(255,255,255,0.75)" stroke-width="2.5"/>
+
+  <!-- ear studs -->
+  <rect x="5"  y="27" width="5" height="10" rx="2.5" fill="rgba(255,255,255,0.75)"/>
+  <rect x="54" y="27" width="5" height="10" rx="2.5" fill="rgba(255,255,255,0.75)"/>
+
+  <!-- eye sockets -->
+  <rect x="16" y="25" width="12" height="10" rx="3.5" fill="white"/>
+  <rect x="36" y="25" width="12" height="10" rx="3.5" fill="white"/>
+
+  <!-- pupils -->
+  <circle cx="22" cy="30" r="3" fill="#0369A1"/>
+  <circle cx="42" cy="30" r="3" fill="#0369A1"/>
+
+  <!-- mouth bar -->
+  <rect x="20" y="40" width="24" height="3.5" rx="1.75" fill="rgba(255,255,255,0.8)"/>
 </svg>

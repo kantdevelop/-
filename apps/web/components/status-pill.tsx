@@ -8,7 +8,7 @@ const styles: Record<OrderStatus, { label: string; className: string }> = {
   approved: { label: 'Approved', className: 'border-emerald-200 bg-emerald-50 text-emerald-800' },
   connected: { label: 'Connected', className: 'border-emerald-200 bg-emerald-50 text-emerald-800' },
   rejected: { label: 'Rejected', className: 'border-red-200 bg-red-50 text-red-700' },
-  expired: { label: 'Expired', className: 'border-violet-200 bg-violet-100 text-violet-900' }
+  expired: { label: 'Expired', className: 'border-sky-200 bg-sky-50 text-sky-800' }
 };
 
 export function StatusPill({ status, className }: { status: OrderStatus; className?: string }) {

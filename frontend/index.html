@@ -1,34 +1,857 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>View Once Bot</title>
-  <style>
-    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; color: #222; }
-    h1 { font-size: 1.5rem; }
-    h2 { font-size: 1.1rem; margin-top: 1.5rem; }
-    ul { line-height: 1.6; }
-    code { background: #f2f2f2; padding: 0.1rem 0.3rem; border-radius: 4px; }
-    footer { margin-top: 2rem; color: #666; font-size: 0.9rem; }
-  </style>
-</head>
-<body>
-  <h1>View Once Bot</h1>
-  <p>A small bot that downloads View Once media sent to it and saves the copies in its own chat. No reply is sent to the sender.</p>
-  <h2>How it works</h2>
-  <ul>
-    <li>Link a phone account to the bot (see below).</li>
-    <li>Anyone sends a View Once photo/video/audio to the bot's account.</li>
-    <li>The bot downloads it and sends it back into the bot account's own chat.</li>
-    <li>You watch it there; it is saved as regular media.</li>
-  </ul>
-  <h2>Deploy it</h2>
-  <ol>
-    <li>Run the bot locally: <code>cd viewonce-bot && npm install && npm start</code> and scan the QR with WhatsApp.</li>
-    <li>Scan the printed QR code with WhatsApp → Settings → Linked devices → Link a device.</li>
-    <li>Push this repo to GitHub; deploy it on Vercel for the frontend page above.</li>
-  </ol>
-  <footer>Keep the process running to receive View Once media; the QR code appears in the terminal each time it pairs or reconnects.</footer>
-</body>
-</html>
+<title>Bot_marketplace</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap">
+
+<style>
+/* Layout: dark-first; sticky nav, hero split, filtered bot grid, steps, stats strip, cta, footer */
+:root {
+  --bg: #07090F;
+  --surface: #0D1117;
+  --surface-2: #131B27;
+  --border: #1C2840;
+  --accent: #0EA5E9;
+  --accent-glow: rgba(14,165,233,0.14);
+  --accent-border: rgba(14,165,233,0.3);
+  --fg: #E8EDF5;
+  --fg-2: #A0B0C8;
+  --fg-3: #5A6B82;
+  --success: #22C55E;
+  --warn: #F59E0B;
+  --nav-bg: rgba(7,9,15,0.88);
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #F3F6FB;
+    --surface: #FFFFFF;
+    --surface-2: #EAF0F9;
+    --border: #CBD8EE;
+    --accent: #0284C7;
+    --accent-glow: rgba(2,132,199,0.1);
+    --accent-border: rgba(2,132,199,0.3);
+    --fg: #0A0F1C;
+    --fg-2: #3D5273;
+    --fg-3: #7A90B0;
+    --nav-bg: rgba(243,246,251,0.88);
+    color-scheme: light;
+  }
+}
+:root[data-theme="light"] {
+  --bg: #F3F6FB;
+  --surface: #FFFFFF;
+  --surface-2: #EAF0F9;
+  --border: #CBD8EE;
+  --accent: #0284C7;
+  --accent-glow: rgba(2,132,199,0.1);
+  --accent-border: rgba(2,132,199,0.3);
+  --fg: #0A0F1C;
+  --fg-2: #3D5273;
+  --fg-3: #7A90B0;
+  --nav-bg: rgba(243,246,251,0.88);
+  color-scheme: light;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: 'Inter', system-ui, sans-serif;
+  margin: 0;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0;
+  line-height: 1.6;
+  overflow-x: hidden;
+}
+
+.dot-bg {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image: radial-gradient(circle, var(--border) 1px, transparent 1px);
+  background-size: 28px 28px;
+  opacity: 0.6;
+}
+
+/* NAV */
+nav {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  z-index: 50;
+  background: var(--nav-bg);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--border);
+}
+.nav-inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  height: 60px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.nav-logo {
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 700;
+  font-size: 1.0625rem;
+  color: var(--fg);
+  text-decoration: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  letter-spacing: -0.02em;
+  flex-shrink: 0;
+}
+.logo-mark {
+  width: 28px;
+  height: 28px;
+  background: var(--accent);
+  border-radius: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.nav-links {
+  display: flex;
+  gap: 2px;
+  list-style: none;
+  margin: 0 0 0 16px;
+  padding: 0;
+}
+.nav-links a {
+  color: var(--fg-2);
+  text-decoration: none;
+  font-size: 0.875rem;
+  padding: 6px 12px;
+  border-radius: 7px;
+  transition: color 0.15s, background 0.15s;
+}
+.nav-links a:hover { color: var(--fg); background: var(--surface-2); }
+.spacer { flex: 1; }
+.nav-cta {
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.875rem;
+  font-weight: 600;
+  padding: 8px 18px;
+  border-radius: 8px;
+  text-decoration: none;
+  transition: opacity 0.15s;
+  white-space: nowrap;
+}
+.nav-cta:hover { opacity: 0.85; }
+@media (max-width: 600px) { .nav-links { display: none; } }
+
+/* HERO */
+.hero {
+  position: relative;
+  z-index: 1;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 72px max(16px, env(safe-area-inset-left, 0px)) 60px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 48px;
+  align-items: center;
+}
+@media (max-width: 800px) {
+  .hero { grid-template-columns: 1fr; padding-top: 44px; padding-bottom: 40px; }
+  .hero-visual { display: none; }
+}
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: var(--accent-glow);
+  border: 1px solid var(--accent-border);
+  color: var(--accent);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  padding: 5px 12px;
+  border-radius: 100px;
+  margin-bottom: 20px;
+}
+.pulse-dot {
+  width: 6px;
+  height: 6px;
+  background: var(--accent);
+  border-radius: 50%;
+  animation: pulse 2s ease-in-out infinite;
+}
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.25} }
+
+h1 {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(2rem, 4.5vw, 3.25rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  margin: 0 0 20px;
+  text-wrap: balance;
+}
+h1 em { font-style: normal; color: var(--accent); }
+
+.hero-sub {
+  font-size: 1.0625rem;
+  color: var(--fg-2);
+  line-height: 1.65;
+  margin: 0 0 32px;
+  max-width: 460px;
+}
+.hero-actions { display: flex; gap: 12px; flex-wrap: wrap; }
+
+.btn-primary {
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+  font-size: 0.9375rem;
+  padding: 11px 24px;
+  border-radius: 9px;
+  text-decoration: none;
+  border: none;
+  cursor: pointer;
+  transition: opacity 0.15s, transform 0.15s;
+  font-family: 'Inter', sans-serif;
+}
+.btn-primary:hover { opacity: 0.88; transform: translateY(-1px); }
+.btn-ghost {
+  color: var(--fg-2);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  padding: 11px 24px;
+  border-radius: 9px;
+  text-decoration: none;
+  border: 1px solid var(--border);
+  background: transparent;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+  cursor: pointer;
+  font-family: 'Inter', sans-serif;
+}
+.btn-ghost:hover { color: var(--fg); border-color: var(--fg-3); background: var(--surface-2); }
+
+/* ACTIVITY CARD (hero right) */
+.activity-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 20px 56px rgba(0,0,0,0.5);
+}
+.ac-header {
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.live-dot { width: 8px; height: 8px; background: var(--success); border-radius: 50%; animation: pulse 2s infinite; }
+.ac-title { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 0.875rem; }
+.ac-sub { font-size: 0.75rem; color: var(--fg-3); margin-left: auto; }
+.feed { padding: 10px; display: flex; flex-direction: column; gap: 5px; }
+.feed-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 10px; border-radius: 8px; background: var(--surface-2);
+  font-size: 0.8125rem;
+}
+.feed-icon {
+  width: 30px; height: 30px; border-radius: 7px;
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.feed-text { flex: 1; color: var(--fg-2); }
+.feed-text strong { color: var(--fg); }
+.feed-time { color: var(--fg-3); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+.ac-footer {
+  padding: 12px 18px; border-top: 1px solid var(--border);
+  display: flex; gap: 24px;
+}
+.mini-stat { text-align: center; }
+.mini-num {
+  font-family: 'Space Grotesk', sans-serif; font-weight: 700;
+  font-size: 1.125rem; color: var(--accent); font-variant-numeric: tabular-nums;
+}
+.mini-label { font-size: 0.6875rem; color: var(--fg-3); text-transform: uppercase; letter-spacing: 0.04em; }
+
+/* PLATFORM BADGE COLORS */
+.wa { background: rgba(37,211,102,0.12); color: #25D366; }
+.tg { background: rgba(42,171,238,0.12); color: #2AABEE; }
+.ig { background: rgba(225,48,108,0.12); color: #E1306C; }
+.tw { background: rgba(29,161,242,0.12); color: #1DA1F2; }
+.dc { background: rgba(88,101,242,0.12); color: #5865F2; }
+
+/* SECTION */
+.section {
+  position: relative; z-index: 1;
+  max-width: 1200px; margin: 0 auto;
+  padding: 60px max(16px, env(safe-area-inset-left, 0px));
+}
+.section-eyebrow {
+  font-size: 0.75rem; font-weight: 600;
+  letter-spacing: 0.07em; text-transform: uppercase;
+  color: var(--accent); margin-bottom: 10px;
+}
+.section-title {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(1.4rem, 2.5vw, 1.875rem);
+  font-weight: 700; letter-spacing: -0.025em;
+  margin: 0 0 8px; text-wrap: balance;
+}
+.section-sub { color: var(--fg-2); font-size: 1rem; margin: 0 0 36px; }
+
+/* FILTER BAR */
+.filter-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 32px; }
+.filter-btn {
+  display: flex; align-items: center; gap: 7px;
+  padding: 7px 16px; border-radius: 100px;
+  border: 1px solid var(--border); background: transparent;
+  color: var(--fg-2); font-size: 0.875rem; font-weight: 500;
+  cursor: pointer; transition: all 0.15s; font-family: 'Inter', sans-serif;
+}
+.filter-btn:hover { border-color: var(--accent); color: var(--fg); }
+.filter-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.filter-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+/* BOT GRID */
+.bot-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 18px;
+}
+.bot-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px; padding: 20px;
+  display: flex; flex-direction: column; gap: 14px;
+  transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
+  cursor: default;
+}
+.bot-card:hover {
+  border-color: var(--accent);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 36px rgba(0,0,0,0.35);
+}
+.bot-top { display: flex; align-items: flex-start; gap: 13px; }
+.bot-icon {
+  width: 46px; height: 46px; border-radius: 11px;
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.bot-meta { flex: 1; min-width: 0; }
+.bot-name {
+  font-family: 'Space Grotesk', sans-serif; font-weight: 600;
+  font-size: 1rem; margin: 0 0 5px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.platform-pill {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 0.6875rem; font-weight: 600;
+  letter-spacing: 0.04em; text-transform: uppercase;
+  padding: 2px 9px; border-radius: 100px;
+}
+.bot-stars {
+  display: flex; align-items: center; gap: 5px;
+  font-size: 0.8125rem; color: var(--fg-2); margin-top: 5px;
+}
+.stars { color: var(--warn); letter-spacing: 1px; font-size: 0.75rem; }
+.rcount { color: var(--fg-3); }
+.bot-desc {
+  font-size: 0.875rem; color: var(--fg-2); line-height: 1.55; margin: 0;
+}
+.bot-feats {
+  list-style: none; margin: 0; padding: 0;
+  display: flex; flex-direction: column; gap: 5px;
+}
+.bot-feats li {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 0.8125rem; color: var(--fg-2);
+}
+.chk {
+  width: 16px; height: 16px; border-radius: 50%;
+  background: rgba(34,197,94,0.14); display: flex;
+  align-items: center; justify-content: center;
+  flex-shrink: 0; color: var(--success); font-size: 0.6875rem; font-weight: 700;
+}
+.bot-foot {
+  display: flex; align-items: center;
+  justify-content: space-between;
+  padding-top: 14px; border-top: 1px solid var(--border);
+  margin-top: auto;
+}
+.price .amt {
+  font-family: 'Space Grotesk', sans-serif; font-weight: 700;
+  font-size: 1.25rem; font-variant-numeric: tabular-nums;
+}
+.price .per { font-size: 0.75rem; color: var(--fg-3); }
+.btn-get {
+  background: var(--accent); color: #fff;
+  font-size: 0.8125rem; font-weight: 600;
+  padding: 8px 18px; border-radius: 7px;
+  text-decoration: none; border: none;
+  cursor: pointer; transition: opacity 0.15s;
+  font-family: 'Inter', sans-serif;
+}
+.btn-get:hover { opacity: 0.85; }
+
+/* STATS STRIP */
+.stats-strip {
+  position: relative; z-index: 1;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  padding-block: 36px;
+}
+.stats-inner {
+  max-width: 1200px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; grid-template-columns: repeat(4,1fr);
+  gap: 20px; text-align: center;
+}
+@media (max-width: 560px) { .stats-inner { grid-template-columns: repeat(2,1fr); } }
+.big-num {
+  font-family: 'Space Grotesk', sans-serif; font-weight: 700;
+  font-size: 2rem; font-variant-numeric: tabular-nums; margin-bottom: 4px;
+}
+.big-label { font-size: 0.8125rem; color: var(--fg-3); }
+
+/* STEPS */
+.steps-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px,1fr));
+  gap: 20px;
+}
+.step {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 14px; padding: 26px 22px;
+}
+.step-num {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 2.25rem; font-weight: 700;
+  color: var(--border); line-height: 1; margin-bottom: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.step-title {
+  font-family: 'Space Grotesk', sans-serif; font-weight: 600;
+  font-size: 1.0625rem; margin: 0 0 8px;
+}
+.step-desc { font-size: 0.875rem; color: var(--fg-2); line-height: 1.6; margin: 0; }
+
+/* CTA BAND */
+.cta-band {
+  position: relative; z-index: 1;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  padding-block: 72px;
+  text-align: center;
+}
+.cta-inner {
+  max-width: 540px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.cta-title {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(1.5rem, 3vw, 2.125rem);
+  font-weight: 700; letter-spacing: -0.025em;
+  margin: 0 0 14px; text-wrap: balance;
+}
+.cta-sub { color: var(--fg-2); margin: 0 0 32px; font-size: 1rem; }
+.cta-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+
+/* FOOTER */
+footer {
+  position: relative; z-index: 1;
+  border-top: 1px solid var(--border);
+  padding-block: 28px;
+}
+.footer-inner {
+  max-width: 1200px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; align-items: center;
+  justify-content: space-between; flex-wrap: wrap; gap: 14px;
+}
+.footer-logo {
+  font-family: 'Space Grotesk', sans-serif; font-weight: 600;
+  font-size: 0.9375rem; color: var(--fg); text-decoration: none;
+}
+.footer-links {
+  display: flex; gap: 20px; list-style: none; margin: 0; padding: 0;
+}
+.footer-links a { color: var(--fg-3); font-size: 0.875rem; text-decoration: none; transition: color 0.15s; }
+.footer-links a:hover { color: var(--fg-2); }
+.footer-copy { font-size: 0.8125rem; color: var(--fg-3); }
+</style>
+
+<div class="dot-bg" aria-hidden="true"></div>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-inner">
+    <a href="#" class="nav-logo">
+      <div class="logo-mark">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <rect x="2" y="4" width="12" height="8" rx="2" fill="white" fill-opacity="0.9"/>
+          <circle cx="6" cy="8" r="1.2" fill="#0EA5E9"/>
+          <circle cx="10" cy="8" r="1.2" fill="#0EA5E9"/>
+        </svg>
+      </div>
+      Bot_marketplace
+    </a>
+    <ul class="nav-links">
+      <li><a href="#bots">Browse</a></li>
+      <li><a href="#how-it-works">How it works</a></li>
+      <li><a href="#cta">Pricing</a></li>
+    </ul>
+    <div class="spacer"></div>
+    <a href="#bots" class="nav-cta">Get a Bot</a>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div>
+    <div class="eyebrow">
+      <span class="pulse-dot"></span>
+      50+ bots available now
+    </div>
+    <h1>The <em>marketplace</em> for social media automation bots</h1>
+    <p class="hero-sub">
+      Browse, compare, and deploy bots for WhatsApp, Telegram, Instagram, and more. Find the right automation for your workflow in minutes.
+    </p>
+    <div class="hero-actions">
+      <a href="#bots" class="btn-primary">Browse Bots</a>
+      <a href="#how-it-works" class="btn-ghost">How it works</a>
+    </div>
+  </div>
+
+  <div class="hero-visual">
+    <div class="activity-card">
+      <div class="ac-header">
+        <span class="live-dot"></span>
+        <span class="ac-title">Live Activity</span>
+        <span class="ac-sub">Real-time</span>
+      </div>
+      <div class="feed">
+        <div class="feed-row">
+          <div class="feed-icon wa">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/><path d="M11.999 2C6.477 2 2 6.477 2 12c0 1.773.465 3.44 1.276 4.886L2 22l5.254-1.246A9.954 9.954 0 0 0 12 22c5.523 0 10-4.477 10-10S17.523 2 12 2z"/></svg>
+          </div>
+          <div class="feed-text"><strong>ViewOnce Pro</strong> saved a photo</div>
+          <span class="feed-time">2s ago</span>
+        </div>
+        <div class="feed-row">
+          <div class="feed-icon tg">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8l-1.72 8.11c-.13.57-.48.71-.97.44l-2.68-1.98-1.29 1.24c-.14.14-.27.27-.54.27l.19-2.73 4.97-4.49c.22-.19-.05-.3-.33-.11L7.26 14.7 4.59 13.9c-.56-.18-.57-.56.12-.83l9.17-3.53c.47-.17.88.11.76.56z"/></svg>
+          </div>
+          <div class="feed-text"><strong>GroupGuard</strong> removed a spammer</div>
+          <span class="feed-time">14s ago</span>
+        </div>
+        <div class="feed-row">
+          <div class="feed-icon ig">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 1 0 0 12.324 6.162 6.162 0 0 0 0-12.324zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm6.406-11.845a1.44 1.44 0 1 0 0 2.881 1.44 1.44 0 0 0 0-2.881z"/></svg>
+          </div>
+          <div class="feed-text"><strong>GrowthBot IG</strong> gained 24 followers</div>
+          <span class="feed-time">1m ago</span>
+        </div>
+        <div class="feed-row">
+          <div class="feed-icon tw">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M23 3a10.9 10.9 0 0 1-3.14 1.53A4.48 4.48 0 0 0 22.43.36a9 9 0 0 1-2.88 1.1 4.52 4.52 0 0 0-7.69 4.12A12.81 12.81 0 0 1 2.59.9a4.52 4.52 0 0 0 1.4 6.03A4.49 4.49 0 0 1 2 6.33v.06a4.52 4.52 0 0 0 3.63 4.43 4.56 4.56 0 0 1-2.04.08 4.52 4.52 0 0 0 4.22 3.14A9.06 9.06 0 0 1 2 19.54a12.77 12.77 0 0 0 6.92 2.03c8.3 0 12.85-6.88 12.85-12.85 0-.19 0-.39-.01-.58A9.17 9.17 0 0 0 24 4.59 9 9 0 0 1 23 3z"/></svg>
+          </div>
+          <div class="feed-text"><strong>TweetMaster</strong> scheduled 5 posts</div>
+          <span class="feed-time">3m ago</span>
+        </div>
+      </div>
+      <div class="ac-footer">
+        <div class="mini-stat">
+          <div class="mini-num">2,841</div>
+          <div class="mini-label">Active Users</div>
+        </div>
+        <div class="mini-stat">
+          <div class="mini-num">18.4k</div>
+          <div class="mini-label">Actions Today</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- BOT LISTINGS -->
+<section class="section" id="bots">
+  <div class="section-eyebrow">Catalog</div>
+  <h2 class="section-title">Browse bots by platform</h2>
+  <p class="section-sub">Every bot is verified, documented, and ready to deploy.</p>
+
+  <div class="filter-bar">
+    <button class="filter-btn active" data-filter="all">All Platforms</button>
+    <button class="filter-btn" data-filter="wa">
+      <span class="filter-dot" style="background:#25D366"></span> WhatsApp
+    </button>
+    <button class="filter-btn" data-filter="tg">
+      <span class="filter-dot" style="background:#2AABEE"></span> Telegram
+    </button>
+    <button class="filter-btn" data-filter="ig">
+      <span class="filter-dot" style="background:#E1306C"></span> Instagram
+    </button>
+    <button class="filter-btn" data-filter="tw">
+      <span class="filter-dot" style="background:#1DA1F2"></span> Twitter / X
+    </button>
+  </div>
+
+  <div class="bot-grid" id="botGrid">
+
+    <div class="bot-card" data-platform="wa">
+      <div class="bot-top">
+        <div class="bot-icon wa">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/><path d="M11.999 2C6.477 2 2 6.477 2 12c0 1.773.465 3.44 1.276 4.886L2 22l5.254-1.246A9.954 9.954 0 0 0 12 22c5.523 0 10-4.477 10-10S17.523 2 12 2z"/></svg>
+        </div>
+        <div class="bot-meta">
+          <h3 class="bot-name">ViewOnce Pro</h3>
+          <span class="platform-pill wa">WhatsApp</span>
+          <div class="bot-stars">
+            <span class="stars">★★★★★</span>
+            <span>4.9</span>
+            <span class="rcount">(312)</span>
+          </div>
+        </div>
+      </div>
+      <p class="bot-desc">Automatically saves view-once photos, videos, and voice notes from your WhatsApp account into a private archive.</p>
+      <ul class="bot-feats">
+        <li><span class="chk">✓</span> Saves photos, videos &amp; audio</li>
+        <li><span class="chk">✓</span> Silent — no reply to sender</li>
+        <li><span class="chk">✓</span> QR or phone number pairing</li>
+      </ul>
+      <div class="bot-foot">
+        <div class="price"><span class="amt">$9.99</span><span class="per"> / month</span></div>
+        <button class="btn-get">Get Bot</button>
+      </div>
+    </div>
+
+    <div class="bot-card" data-platform="wa">
+      <div class="bot-top">
+        <div class="bot-icon wa">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-2 12H6v-2h12v2zm0-3H6V9h12v2zm0-3H6V6h12v2z"/></svg>
+        </div>
+        <div class="bot-meta">
+          <h3 class="bot-name">AutoReply AI</h3>
+          <span class="platform-pill wa">WhatsApp</span>
+          <div class="bot-stars">
+            <span class="stars">★★★★★</span>
+            <span>4.8</span>
+            <span class="rcount">(187)</span>
+          </div>
+        </div>
+      </div>
+      <p class="bot-desc">AI-powered auto-responder that handles customer messages, FAQs, and lead qualification around the clock.</p>
+      <ul class="bot-feats">
+        <li><span class="chk">✓</span> Custom keyword triggers</li>
+        <li><span class="chk">✓</span> AI-generated responses</li>
+        <li><span class="chk">✓</span> Business hours scheduling</li>
+      </ul>
+      <div class="bot-foot">
+        <div class="price"><span class="amt">$14.99</span><span class="per"> / month</span></div>
+        <button class="btn-get">Get Bot</button>
+      </div>
+    </div>
+
+    <div class="bot-card" data-platform="wa">
+      <div class="bot-top">
+        <div class="bot-icon wa">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm7 14l-5-5 1.41-1.41L12 14.17l7.59-7.59L21 8l-9 9z"/></svg>
+        </div>
+        <div class="bot-meta">
+          <h3 class="bot-name">StatusSnap</h3>
+          <span class="platform-pill wa">WhatsApp</span>
+          <div class="bot-stars">
+            <span class="stars">★★★★☆</span>
+            <span>4.6</span>
+            <span class="rcount">(98)</span>
+          </div>
+        </div>
+      </div>
+      <p class="bot-desc">Downloads and archives WhatsApp statuses from your contacts automatically before they expire after 24 hours.</p>
+      <ul class="bot-feats">
+        <li><span class="chk">✓</span> Photos &amp; videos captured</li>
+        <li><span class="chk">✓</span> Daily digest summary</li>
+        <li><span class="chk">✓</span> Contact filter list</li>
+      </ul>
+      <div class="bot-foot">
+        <div class="price"><span class="amt">$7.99</span><span class="per"> / month</span></div>
+        <button class="btn-get">Get Bot</button>
+      </div>
+    </div>
+
+    <div class="bot-card" data-platform="tg">
+      <div class="bot-top">
+        <div class="bot-icon tg">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8l-1.72 8.11c-.13.57-.48.71-.97.44l-2.68-1.98-1.29 1.24c-.14.14-.27.27-.54.27l.19-2.73 4.97-4.49c.22-.19-.05-.3-.33-.11L7.26 14.7 4.59 13.9c-.56-.18-.57-.56.12-.83l9.17-3.53c.47-.17.88.11.76.56z"/></svg>
+        </div>
+        <div class="bot-meta">
+          <h3 class="bot-name">GroupGuard</h3>
+          <span class="platform-pill tg">Telegram</span>
+          <div class="bot-stars">
+            <span class="stars">★★★★★</span>
+            <span>4.9</span>
+            <span class="rcount">(224)</span>
+          </div>
+        </div>
+      </div>
+      <p class="bot-desc">Full-featured group moderation: auto-ban spammers, verify new members with CAPTCHA, and enforce custom rules.</p>
+      <ul class="bot-feats">
+        <li><span class="chk">✓</span> Anti-spam &amp; anti-flood</li>
+        <li><span class="chk">✓</span> New member CAPTCHA</li>
+        <li><span class="chk">✓</span> Custom warning system</li>
+      </ul>
+      <div class="bot-foot">
+        <div class="price"><span class="amt">$12.99</span><span class="per"> / month</span></div>
+        <button class="btn-get">Get Bot</button>
+      </div>
+    </div>
+
+    <div class="bot-card" data-platform="ig">
+      <div class="bot-top">
+        <div class="bot-icon ig">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0 2.122c-3.159 0-3.536.014-4.775.069-2.868.131-4.203 1.47-4.334 4.334-.055 1.24-.067 1.615-.067 4.772s.012 3.532.067 4.772c.131 2.861 1.462 4.202 4.334 4.334 1.24.055 1.613.067 4.775.067 3.162 0 3.536-.012 4.775-.067 2.869-.132 4.202-1.47 4.334-4.334.054-1.24.066-1.613.066-4.772s-.012-3.532-.066-4.772c-.132-2.861-1.463-4.203-4.334-4.334-1.24-.055-1.614-.069-4.775-.069zm0 3.678a6.162 6.162 0 1 0 0 12.324 6.162 6.162 0 0 0 0-12.324zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm6.406-11.845a1.44 1.44 0 1 0 0 2.881 1.44 1.44 0 0 0 0-2.881z"/></svg>
+        </div>
+        <div class="bot-meta">
+          <h3 class="bot-name">GrowthBot IG</h3>
+          <span class="platform-pill ig">Instagram</span>
+          <div class="bot-stars">
+            <span class="stars">★★★★☆</span>
+            <span>4.5</span>
+            <span class="rcount">(143)</span>
+          </div>
+        </div>
+      </div>
+      <p class="bot-desc">Targeted Instagram growth automation: smart follow/unfollow, comment engagement, and hashtag-based audience discovery.</p>
+      <ul class="bot-feats">
+        <li><span class="chk">✓</span> Hashtag &amp; location targeting</li>
+        <li><span class="chk">✓</span> Safe engagement rate limits</li>
+        <li><span class="chk">✓</span> Daily growth analytics</li>
+      </ul>
+      <div class="bot-foot">
+        <div class="price"><span class="amt">$29.99</span><span class="per"> / month</span></div>
+        <button class="btn-get">Get Bot</button>
+      </div>
+    </div>
+
+    <div class="bot-card" data-platform="tw">
+      <div class="bot-top">
+        <div class="bot-icon tw">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M23 3a10.9 10.9 0 0 1-3.14 1.53A4.48 4.48 0 0 0 22.43.36a9 9 0 0 1-2.88 1.1 4.52 4.52 0 0 0-7.69 4.12A12.81 12.81 0 0 1 2.59.9a4.52 4.52 0 0 0 1.4 6.03A4.49 4.49 0 0 1 2 6.33v.06a4.52 4.52 0 0 0 3.63 4.43 4.56 4.56 0 0 1-2.04.08 4.52 4.52 0 0 0 4.22 3.14A9.06 9.06 0 0 1 2 19.54a12.77 12.77 0 0 0 6.92 2.03c8.3 0 12.85-6.88 12.85-12.85 0-.19 0-.39-.01-.58A9.17 9.17 0 0 0 24 4.59 9 9 0 0 1 23 3z"/></svg>
+        </div>
+        <div class="bot-meta">
+          <h3 class="bot-name">TweetMaster</h3>
+          <span class="platform-pill tw">Twitter / X</span>
+          <div class="bot-stars">
+            <span class="stars">★★★★★</span>
+            <span>4.7</span>
+            <span class="rcount">(201)</span>
+          </div>
+        </div>
+      </div>
+      <p class="bot-desc">Schedule tweets, auto-retweet from curated lists, monitor brand mentions, and auto-reply to keywords in real time.</p>
+      <ul class="bot-feats">
+        <li><span class="chk">✓</span> Tweet scheduler &amp; queue</li>
+        <li><span class="chk">✓</span> Keyword auto-reply</li>
+        <li><span class="chk">✓</span> Mention &amp; DM monitoring</li>
+      </ul>
+      <div class="bot-foot">
+        <div class="price"><span class="amt">$19.99</span><span class="per"> / month</span></div>
+        <button class="btn-get">Get Bot</button>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- STATS STRIP -->
+<div class="stats-strip">
+  <div class="stats-inner">
+    <div><div class="big-num">50+</div><div class="big-label">Bots Available</div></div>
+    <div><div class="big-num">12k+</div><div class="big-label">Active Users</div></div>
+    <div><div class="big-num">5</div><div class="big-label">Platforms</div></div>
+    <div><div class="big-num">99.9%</div><div class="big-label">Uptime</div></div>
+  </div>
+</div>
+
+<!-- HOW IT WORKS -->
+<section class="section" id="how-it-works">
+  <div class="section-eyebrow">Process</div>
+  <h2 class="section-title">Up and running in minutes</h2>
+  <p class="section-sub">No code required. Every bot ships with a step-by-step setup guide.</p>
+  <div class="steps-grid">
+    <div class="step">
+      <div class="step-num">01</div>
+      <h3 class="step-title">Browse the catalog</h3>
+      <p class="step-desc">Filter by platform, feature, or price. Read verified buyer reviews before you decide.</p>
+    </div>
+    <div class="step">
+      <div class="step-num">02</div>
+      <h3 class="step-title">Pick a plan</h3>
+      <p class="step-desc">Monthly or annual billing. Cancel any time. Your bot stays active until the end of the billing period.</p>
+    </div>
+    <div class="step">
+      <div class="step-num">03</div>
+      <h3 class="step-title">Connect and deploy</h3>
+      <p class="step-desc">Link your account via QR code or API key. The bot activates immediately — no server setup needed.</p>
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<div class="cta-band" id="cta">
+  <div class="cta-inner">
+    <h2 class="cta-title">Ready to automate your social media?</h2>
+    <p class="cta-sub">Join thousands of creators and businesses already using Bot_marketplace.</p>
+    <div class="cta-actions">
+      <a href="#bots" class="btn-primary">Browse Bots</a>
+      <a href="#how-it-works" class="btn-ghost">Learn more</a>
+    </div>
+  </div>
+</div>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-inner">
+    <a href="#" class="footer-logo">Bot_marketplace</a>
+    <ul class="footer-links">
+      <li><a href="#">Terms</a></li>
+      <li><a href="#">Privacy</a></li>
+      <li><a href="#">Support</a></li>
+    </ul>
+    <span class="footer-copy">© 2026 Bot_marketplace</span>
+  </div>
+</footer>
+
+<script>
+  const filterBtns = document.querySelectorAll('.filter-btn');
+  const botCards = document.querySelectorAll('.bot-card');
+
+  filterBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      filterBtns.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const f = btn.dataset.filter;
+      botCards.forEach(card => {
+        card.hidden = !(f === 'all' || card.dataset.platform === f);
+      });
+    });
+  });
+
+  document.querySelectorAll('a[href^="#"]').forEach(a => {
+    a.addEventListener('click', e => {
+      const id = a.getAttribute('href');
+      if (id === '#') return;
+      const target = document.querySelector(id);
+      if (target) { e.preventDefault(); target.scrollIntoView({ behavior: 'smooth' }); }
+    });
+  });
+</script>
